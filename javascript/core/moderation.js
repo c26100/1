@@ -3,8 +3,19 @@
 // ============================================
 import { normalizeArabic } from './utils.js';
 
+export const ALLOWLIST = [
+    'ahmed', 'mohamed', 'mahmoud', 'omar', 'ali', 'george', 'sara', 'nour',
+    'احمد', 'محمد', 'محمود', 'عمر', 'علي', 'جورج', 'ساره', 'نور',
+];
+
 export const PROFANITY_LIST = [
-    // ضيف الألفاظ هنا
+    'لفظ خارج', 'badword',
+    'fuck', 'shit', 'bitch', 'asshole', 'bastard', 'dick', 'pussy',
+    'cock', 'whore', 'slut', 'fag', 'faggot', 'retard', 'nigger', 'nigga',
+    'cunt', 'wanker', 'twat', 'bollocks',
+    'شرموط', 'متناك', 'خول', 'عرص', 'معرص', 'منيوك', 'كسختك',
+    'كسمك', 'ابن الكلب', 'ابن الوسخه', 'وسخ', 'زباله', 'قحبه',
+    'كلب', 'حمار', 'غبي', 'تافه', 'يلعن', 'لعنه','احا'
 ];
 
 export const BANNED_HEX_IDS = [
