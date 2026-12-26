@@ -3,24 +3,14 @@
 // ============================================
 import { normalizeArabic } from './utils.js';
 
-export const ALLOWLIST = [
-    'ahmed', 'mohamed', 'mahmoud', 'omar', 'ali', 'george', 'sara', 'nour',
-    'احمد', 'محمد', 'محمود', 'عمر', 'علي', 'جورج', 'ساره', 'نور',
-];
-
 export const PROFANITY_LIST = [
-    'لفظ خارج', 'badword',
-    'fuck', 'shit', 'bitch', 'asshole', 'bastard', 'dick', 'pussy',
-    'cock', 'whore', 'slut', 'fag', 'faggot', 'retard', 'nigger', 'nigga',
-    'cunt', 'wanker', 'twat', 'bollocks',
-    'شرموط', 'متناك', 'خول', 'عرص', 'معرص', 'منيوك', 'كسختك',
-    'كسمك', 'ابن الكلب', 'ابن الوسخه', 'وسخ', 'زباله', 'قحبه',
-    'كلب', 'حمار', 'غبي', 'تافه', 'يلعن', 'لعنه','احا'
+    // ضيف الألفاظ هنا
 ];
 
 export const BANNED_HEX_IDS = [
     // '707AECFC',
 ];
+
 export const BANNED_DEVICE_IDS = [
     // 'a1b2c3d4e5f6g7h8',
 ];
@@ -29,41 +19,18 @@ function squash(text) {
     return normalizeArabic(text).replace(/[\s\-_.,!?*0-9]/g, '');
 }
 
-const _normAllow = new Set(ALLOWLIST.map(w => squash(w)).filter(Boolean));
-const _normBad = PROFANITY_LIST.map(w => squash(w)).filter(Boolean);
-const _profanityCache = new Map();
+const _normBad = PROFANITY_LIST
+    .map(w => squash(w))
+    .filter(Boolean);
 
 export function hasProfanity(name) {
     if (!name) return false;
     const s = squash(name);
     if (!s) return false;
-    if (_normAllow.has(s)) return false;
-
-    if (_profanityCache.has(s)) {
-        return _profanityCache.get(s);
-    }
-
-    const tokens = normalizeArabic(name)
-        .toLowerCase()
-        .split(/[\s\-_.,!?*0-9]+/)
-        .filter(Boolean);
-
-    let flagged = false;
     for (let i = 0; i < _normBad.length; i++) {
-        const bad = _normBad[i];
-        if (bad.length < 4) {
-            if (tokens.includes(bad)) {
-                flagged = true;
-                break;
-            }
-        } else if (s.indexOf(bad) !== -1) {
-            flagged = true;
-            break;
-        }
+        if (s.indexOf(_normBad[i]) !== -1) return true;
     }
-
-    _profanityCache.set(s, flagged);
-    return flagged;
+    return false;
 }
 
 export function isBannedHex(hex) {
@@ -90,14 +57,32 @@ export function isCurrentUserBanned() {
     return isBannedHex(getCurrentHex()) || isBannedDevice(getCurrentDeviceId());
 }
 
+// ✅ HEX احتياطي للعرض لو الاسم مرفوض
+export function getHexFallback(entry) {
+    if (!entry) return 'UNKNOWN';
+    if (entry.staticHex) return String(entry.staticHex).toUpperCase();
+    const dev = entry.device_id || entry.deviceId || entry.id || '';
+    return dev ? String(dev).slice(0, 8).toUpperCase() : 'UNKNOWN';
+}
+
+// ✅ بدل حذف اللاعب بسبب اسمه، نستبدل الاسم بالـ HEX
 export function filterLeaderboard(entries) {
     if (!Array.isArray(entries)) return entries;
-    return entries.filter(e => {
-        if (!e) return false;
-        if (isBannedDevice(e.device_id)) return false;
-        if (e.name && hasProfanity(e.name)) return false;
-        return true;
-    });
+    const result = [];
+    for (const e of entries) {
+        if (!e) continue;
+
+        // الحظر الكامل (Device / HEX) لسه بيشيل اللاعب بالكامل
+        if (isBannedDevice(e.device_id) || isBannedHex(e.staticHex)) continue;
+
+        // الاسم غير اللائق → يظهر بالـ HEX
+        if (e.name && hasProfanity(e.name)) {
+            e.name = getHexFallback(e);
+            e.sanitized = true;
+        }
+        result.push(e);
+    }
+    return result;
 }
 
 export function showBanScreen() {

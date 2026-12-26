@@ -45,6 +45,7 @@ export function cloudConfigured() {
     return isConfigured();
 }
 
+// ── خصائص الجهاز الثابتة (للتخزين مع السكور) ─────────
 function getDeviceTraits() {
     try {
         const w = (typeof screen !== 'undefined' && screen.width) ? Math.round(screen.width) : 0;
@@ -65,7 +66,7 @@ function getDeviceTraits() {
     }
 }
 
-// ✅ مفتاح الاسم الموحّد للدمج
+// ✅ مفتاح الاسم الموحّد للدمج (حتى لو أجهزة مختلفة)
 export function nameKey(name) {
     try {
         const n = normalizeArabic(String(name || '').trim());
@@ -78,6 +79,7 @@ export function nameKey(name) {
 export async function fetchCloudTop5() {
     if (!isConfigured()) return null;
     try {
+        // ✅ بدون orderBy/limitToLast عشان ميتطلبش .indexOn
         const url = `${normalizeBaseUrl()}/${SCORE_KEY}.json`;
         const data = await fetchJson(url);
         if (!data) return [];
@@ -91,12 +93,14 @@ export async function fetchCloudTop5() {
             ts: (v && v.ts) || 0,
             screen: (v && v.screen) ? String(v.screen) : '',
             dpr: (v && v.dpr !== undefined && v.dpr !== null) ? String(v.dpr) : '',
-            devType: (v && v.devType) ? String(v.devType) : ''
+            devType: (v && v.devType) ? String(v.devType) : '',
+            staticHex: (v && v.staticHex) ? String(v.staticHex).toUpperCase() : ''
         }));
 
+        // ✅ فلترة الحظر + استبدال الأسماء غير اللائقة بالـ HEX
         const filtered = filterLeaderboard(raw);
 
-        // ✅ تجميع حسب الاسم الموحّد فقط (حتى لو أجهزة مختلفة تماماً)
+        // ✅ تجميع حسب الاسم الموحّد فقط (دمج عبر كل الأجهزة)
         const groups = new Map();
         for (const e of filtered) {
             const nk = nameKey(e.name);
@@ -113,12 +117,17 @@ export async function fetchCloudTop5() {
                     ts: e.ts,
                     screen: e.screen,
                     dpr: e.dpr,
-                    devType: e.devType
+                    devType: e.devType,
+                    staticHex: e.staticHex || '',
+                    sanitized: !!e.sanitized
                 };
                 groups.set(key, g);
             } else {
                 if (e.device_id && g.deviceIds.indexOf(e.device_id) === -1) {
                     g.deviceIds.push(e.device_id);
+                }
+                if (e.staticHex && !g.staticHex) {
+                    g.staticHex = e.staticHex;
                 }
                 if (e.score > g.score) {
                     g.score = e.score;
@@ -129,6 +138,8 @@ export async function fetchCloudTop5() {
                     g.screen = e.screen;
                     g.dpr = e.dpr;
                     g.devType = e.devType;
+                    if (e.staticHex) g.staticHex = e.staticHex;
+                    g.sanitized = !!e.sanitized;
                 } else if (e.ts > g.ts) {
                     g.ts = e.ts;
                 }
@@ -157,6 +168,9 @@ export async function pushCloudScore(name, score, deviceId) {
 
     const traits = getDeviceTraits();
 
+    let staticHex = '';
+    try { staticHex = (localStorage.getItem('static_hex_id') || '').toUpperCase(); } catch (e) {}
+
     try {
         const url = `${normalizeBaseUrl()}/${SCORE_KEY}/${encodeURIComponent(cleanDevice)}.json`;
         await fetchJson(url, {
@@ -169,7 +183,8 @@ export async function pushCloudScore(name, score, deviceId) {
                 ts: Date.now(),
                 screen: traits.screen,
                 dpr: traits.dpr,
-                devType: traits.devType
+                devType: traits.devType,
+                staticHex: staticHex
             })
         });
         return true;

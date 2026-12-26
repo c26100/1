@@ -1,7 +1,7 @@
 // ============================================
 // leaderboard-core.js
 // ============================================
-
+import { filterLeaderboard } from '../core/moderation.js';
 import { FORMSPREE_URL } from '../core/config.js';
 import { cloudConfigured, fetchCloudTop5, pushCloudScore, nameKey } from './leaderboard-cloud.js';
 
@@ -19,16 +19,16 @@ export const LeaderboardCache = {
             }));
         } catch (e) {}
     },
-    load(maxAgeMs = LEADERBOARD_CACHE_TTL) {
-        try {
-            const raw = localStorage.getItem(LEADERBOARD_CACHE_KEY);
-            if (!raw) return null;
-            const parsed = JSON.parse(raw);
-            if (!parsed || !Array.isArray(parsed.data)) return null;
-            if (maxAgeMs !== Infinity && Date.now() - parsed.savedAt > maxAgeMs) return null;
-            return parsed.data;
-        } catch (e) { return null; }
-    },
+load(maxAgeMs = LEADERBOARD_CACHE_TTL) {
+    try {
+        const raw = localStorage.getItem(LEADERBOARD_CACHE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !Array.isArray(parsed.data)) return null;
+        if (maxAgeMs !== Infinity && Date.now() - parsed.savedAt > maxAgeMs) return null;
+        return filterLeaderboard(parsed.data);
+    } catch (e) { return null; }
+},
     loadStale() {
         return this.load(Infinity);
     },
