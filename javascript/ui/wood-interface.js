@@ -71,16 +71,72 @@ if (typeof document !== 'undefined') {
 // ════════════════════════════════════════════════════
 // 🔒 فلترة المجلدات حسب المجموعة
 // ════════════════════════════════════════════════════
+function getRuleForSegment(segmentPath, basename) {
+    if (!FOLDER_GROUP_MAP) return undefined;
+    if (Object.prototype.hasOwnProperty.call(FOLDER_GROUP_MAP, segmentPath)) {
+        return FOLDER_GROUP_MAP[segmentPath];
+    }
+    const globKey = '*/' + basename;
+    if (Object.prototype.hasOwnProperty.call(FOLDER_GROUP_MAP, globKey)) {
+        return FOLDER_GROUP_MAP[globKey];
+    }
+    if (basename && Object.prototype.hasOwnProperty.call(FOLDER_GROUP_MAP, basename)) {
+        return FOLDER_GROUP_MAP[basename];
+    }
+    return undefined;
+}
+
+function ruleAllowsGroup(rule, group) {
+    if (rule === undefined || rule === null) return true;
+
+    if (Array.isArray(rule)) {
+        if (rule.length === 0) return true;
+        return !!group && rule.indexOf(group) !== -1;
+    }
+
+    if (typeof rule === 'string') {
+        const s = rule.trim();
+        if (!s) return true;
+        if (s.charAt(0) === '!') {
+            const denied = s.slice(1).split(',').map(x => x.trim()).filter(Boolean);
+            return !group || denied.indexOf(group) === -1;
+        }
+        const allowed = s.split(',').map(x => x.trim()).filter(Boolean);
+        if (allowed.length === 0) return true;
+        return !!group && allowed.indexOf(group) !== -1;
+    }
+
+    if (typeof rule === 'object') {
+        const allow = rule.allow;
+        const deny = rule.deny;
+
+        if (Array.isArray(deny) && deny.length > 0) {
+            if (group && deny.indexOf(group) !== -1) return false;
+        }
+        if (Array.isArray(allow)) {
+            if (allow.length === 0) return true;
+            return !!group && allow.indexOf(group) !== -1;
+        }
+        if (Array.isArray(deny) && deny.length > 0) {
+            return !group || deny.indexOf(group) === -1;
+        }
+        return true;
+    }
+
+    return true;
+}
+
 function isPathAllowedForGroup(path, group) {
     const normalized = String(path || '').replace(/^\/+|\/+$/g, '');
     if (!normalized) return true;
 
     const parts = normalized.split('/');
     for (let i = 1; i <= parts.length; i++) {
-        const sub = parts.slice(0, i).join('/');
-        const allowed = FOLDER_GROUP_MAP[sub];
-        if (Array.isArray(allowed) && allowed.length > 0) {
-            if (!group || allowed.indexOf(group) === -1) return false;
+        const segmentPath = parts.slice(0, i).join('/');
+        const basename = parts[i - 1];
+        const rule = getRuleForSegment(segmentPath, basename);
+        if (rule !== undefined) {
+            if (!ruleAllowsGroup(rule, group)) return false;
         }
     }
     return true;

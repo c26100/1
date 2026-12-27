@@ -2,6 +2,7 @@
 // config.js - الثوابت والإعدادات العامة
 // ============================================
 export const FOLDER_GROUP_MAP = {
+    'Old Exam': { deny: ['F'] },
     'Biochemistry/Old mid': ['F'],
 };
 export const REPO_NAME = "1";
