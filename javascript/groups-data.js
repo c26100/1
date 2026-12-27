@@ -1,11 +1,11 @@
 export const WEEK_SPACING = 1024;
 export const GROUP_ACCESS = {
-A:["CA6FA0E6"],
+A:["CA6FA0E6DF0F3D2A"],
 B:[""],
 C:[""],
 D:[""],
 E:[""],
-F:["CA6FA0E6","28FE38D6"],
+F:["CA6FA0E6","28FE38D6","E54400BE"],
 G:[""],
 H:[""],
 };
