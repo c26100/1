@@ -348,13 +348,10 @@ html, body {
   }
 }
 @media (orientation: portrait) {
-  #group-buttons { grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(3, auto); }
+  #group-buttons { grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(4, auto); }
 }
 @media (orientation: landscape) {
-  #group-buttons { grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, auto); }
-  #main-logo { width: 100px; margin-bottom: 8px; }
-  #group-selection-content h1 { font-size: 1.1rem; margin-bottom: 12px; }
-  .group-btn { padding: 8px 4px; }
+  #group-buttons { grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(2, auto); }
 }
 
 /* [005] نافذة معاينة PDF */
