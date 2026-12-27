@@ -5,10 +5,10 @@ import { TREE_API_URL, NAV_STATE } from './config.js';
 import { resetNavigationTo, goToWood } from './navigation.js';
 import { setCurrentGroup, setGlobalFileTree, globalFileTree } from './state.js';
 import { setSvgHref } from './compat.js';
-import { getCumulativeTranslate } from './utils.js';
+import { getCumulativeTranslate, getStaticHexId } from './utils.js';
 
 import { generateGroupSVG } from './svg-generator.js';
-import { GROUP_DATA } from '../groups-data.js';
+import { GROUP_DATA, GROUP_ACCESS } from '../groups-data.js';
 
 let imageUrlsToLoad = [];
 let loadingProgress = { totalSteps: 0, completedSteps: 0, currentPercentage: 0 };
@@ -39,6 +39,49 @@ let _maybeFinishTimer = null;
 if (typeof document !== 'undefined') {
     document.addEventListener('click', () => { lastUserInteractionAt = Date.now(); }, { capture: true, passive: true });
     document.addEventListener('touchstart', () => { lastUserInteractionAt = Date.now(); }, { capture: true, passive: true });
+}
+
+// ✅ فحص قفل المجموعة
+export function isGroupAllowed(groupLetter) {
+    if (!groupLetter) return false;
+    const rawList = Array.isArray(GROUP_ACCESS[groupLetter]) ? GROUP_ACCESS[groupLetter] : [];
+    const allowedList = rawList.filter(Boolean);
+    if (allowedList.length === 0) return true;
+    try {
+        return allowedList.indexOf(getStaticHexId()) !== -1;
+    } catch (e) {
+        return false;
+    }
+}
+
+function kickOutOfLockedGroup(groupLetter) {
+    console.warn('🚫 محاولة دخول مجموعة مقفلة:', groupLetter);
+    try { localStorage.removeItem('selectedGroup'); } catch (e) {}
+
+    const groupSelectionScreen = document.getElementById('group-selection-screen');
+    const scrollContainer = document.getElementById('scroll-container');
+    const toggleContainer = document.getElementById('js-toggle-container');
+    const mainSvg = document.getElementById('main-svg');
+
+    if (scrollContainer) scrollContainer.style.display = 'none';
+    if (toggleContainer) {
+        toggleContainer.classList.add('fully-hidden');
+        toggleContainer.style.display = 'none';
+    }
+    if (mainSvg) {
+        mainSvg.style.opacity = '';
+        mainSvg.style.visibility = '';
+        mainSvg.classList.remove('loaded');
+    }
+    if (groupSelectionScreen) {
+        groupSelectionScreen.classList.remove('hidden');
+        groupSelectionScreen.style.display = 'flex';
+    }
+
+    import('../ui/ui-controls.js').then(({ applyGroupLocks, showLockedGroupModal }) => {
+        try { applyGroupLocks(); } catch (e) {}
+        try { showLockedGroupModal(getStaticHexId()); } catch (e) {}
+    }).catch(() => {});
 }
 
 function getCachedTree() {
@@ -261,6 +304,12 @@ export async function loadGroupSVG(groupLetter) {
 }
 
 export async function initializeGroup(groupLetter) {
+    // ✅ فحص القفل قبل أي حاجة
+    if (!isGroupAllowed(groupLetter)) {
+        kickOutOfLockedGroup(groupLetter);
+        return;
+    }
+
     bootMode = 'normal';
     saveSelectedGroup(groupLetter);
 
@@ -284,6 +333,12 @@ export async function initializeGroup(groupLetter) {
 }
 
 export async function initializeGroupFast(groupLetter) {
+    // ✅ فحص القفل قبل الفتح السريع
+    if (!isGroupAllowed(groupLetter)) {
+        kickOutOfLockedGroup(groupLetter);
+        return true; // خلصنا التعامل مع الحالة، متعملش fallback للـ initializeGroup
+    }
+
     const cachedTree = getCachedTree();
     const localFiles = buildTreeFromLocalFiles();
 
@@ -608,8 +663,8 @@ export function updateDynamicSizes() {
     const mainSvg = document.getElementById('main-svg');
     if (!mainSvg) return;
 
-const allImages = mainSvg.querySelectorAll('image[width][height]');
-  if (allImages.length === 0) return;
+    const allImages = mainSvg.querySelectorAll('image[width][height]');
+    if (allImages.length === 0) return;
 
     let maxX = 0, maxY = 0, minX = 0;
     allImages.forEach(img => {

@@ -1085,18 +1085,17 @@ body:not(.search-is-open) #js-toggle-container { display: none !important; }
   flex-wrap: wrap;
   justify-content: center;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   margin: 8px auto 18px;
 }
-
 .gs-action-btn {
   margin: 0 !important;
-  padding: 8px 16px;
+  padding: 7px 12px;
   border-radius: 20px;
   border: 1px solid #ffcc00;
   background: rgba(255, 204, 0, 0.12);
   color: #ffcc00;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: bold;
   cursor: pointer;
   font-family: inherit;

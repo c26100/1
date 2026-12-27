@@ -9,6 +9,45 @@ import { initPDFViewer } from './javascript/ui/pdf-viewer.js';
 import { initializeGroup } from './javascript/core/group-loader.js';
 import { resetBrowserZoom, setupMouseWheelZoom, getStaticHexId } from './javascript/core/utils.js';
 import { isCurrentUserBanned, showBanScreen } from './javascript/core/moderation.js';
+import { GROUP_ACCESS } from './javascript/groups-data.js';
+import { applyGroupLocks, showLockedGroupModal } from './javascript/ui/ui-controls.js';
+
+function canAccessGroup(group) {
+    if (!group) return false;
+    const rawList = Array.isArray(GROUP_ACCESS[group]) ? GROUP_ACCESS[group] : [];
+    const allowedList = rawList.filter(Boolean);
+    if (allowedList.length === 0) return true;
+    return allowedList.indexOf(getStaticHexId()) !== -1;
+}
+
+function kickOutToGroupSelection(showModal = true) {
+    try { localStorage.removeItem('selectedGroup'); } catch (e) {}
+
+    const groupSelectionScreen = document.getElementById('group-selection-screen');
+    const scrollContainer = document.getElementById('scroll-container');
+    const toggleContainer = document.getElementById('js-toggle-container');
+    const mainSvg = document.getElementById('main-svg');
+
+    if (scrollContainer) scrollContainer.style.display = 'none';
+    if (toggleContainer) {
+        toggleContainer.classList.add('fully-hidden');
+        toggleContainer.style.display = 'none';
+    }
+    if (mainSvg) {
+        mainSvg.classList.remove('loaded');
+    }
+    if (groupSelectionScreen) {
+        groupSelectionScreen.classList.remove('hidden');
+        groupSelectionScreen.style.display = 'flex';
+    }
+
+    try { applyGroupLocks(); } catch (e) {}
+    ensureGroupButtonsWired();
+
+    if (showModal) {
+        try { showLockedGroupModal(getStaticHexId()); } catch (e) {}
+    }
+}
 
 window.addEventListener('error', (e) => {
     console.error('🔴 Unhandled error:', e.error || e.message);
@@ -59,6 +98,10 @@ function ensureGroupButtonsWired() {
         btn.addEventListener('click', async () => {
             const group = btn.getAttribute('data-group');
             if (!group) return;
+            if (!canAccessGroup(group)) {
+                showLockedGroupModal(getStaticHexId());
+                return;
+            }
             console.log('👆 اختيار مجموعة (fallback):', group);
             try {
                 const m = await import('./javascript/core/group-loader.js');
@@ -89,6 +132,13 @@ async function autoLoadLastGroup() {
     if (!savedGroup || !/^[A-H]$/.test(savedGroup)) {
         console.log('📋 لا يوجد جروب محفوظ - عرض شاشة الاختيار');
         ensureGroupButtonsWired();
+        return;
+    }
+
+    // ✅ فحص القفل قبل الدخول التلقائي
+    if (!canAccessGroup(savedGroup)) {
+        console.warn('🚫 المجموعة المحفوظة مقفلة لهذا الجهاز:', savedGroup);
+        kickOutToGroupSelection(true);
         return;
     }
 
@@ -170,7 +220,6 @@ function schedulePeriodicSwUpdate() {
 document.addEventListener('DOMContentLoaded', async () => {
     window.__appBooted = true;
 
-    // ✅ ضمان وجود HEX ثم فحص الحظر
     getStaticHexId();
     if (isCurrentUserBanned()) {
         console.log('🚫 المستخدم محظور (فحص فوري)');
@@ -178,7 +227,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         return;
     }
 
-    // ✅ فحص متأخر: بعد ما tracker يولّد fingerprint (لو المستخدم مسح بيانات المتصفح)
     setTimeout(() => {
         if (isCurrentUserBanned()) {
             console.log('🚫 المستخدم محظور (فحص بعد fingerprint)');
@@ -242,7 +290,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         schedulePeriodicSwUpdate();
 
-        // 🆕 PWA shortcuts: ?action=search | ?action=update
         try {
             const action = new URLSearchParams(location.search).get('action');
             if (action) {

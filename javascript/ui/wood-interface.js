@@ -2,7 +2,8 @@
 // wood-interface.js - واجهة عرض الملفات والمجلدات (HTML cards)
 // =====================================
 console.log('%c[wood-interface] v24 — HTML cards + group-locked folders', 'color:#0f0;font-weight:bold');
-
+import { GROUP_ACCESS } from '../groups-data.js';
+import { getStaticHexId } from '../core/utils.js';
 import { RAW_CONTENT_BASE, NAV_STATE, SUBJECT_FOLDERS, REPO_NAME, HIDDEN_FOLDERS, FOLDER_GROUP_MAP } from '../core/config.js';
 import { normalizeArabic, autoTranslate, getDisplayName, resetBrowserZoom, getThumbUrl, escapeHTML, debounce } from '../core/utils.js';
 import { pushNavigationState, goToWood, getCurrentNavigationState, registerBackLayer, smoothScrollTo } from '../core/navigation.js';

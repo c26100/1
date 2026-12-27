@@ -147,7 +147,6 @@ export function applyGroupLocks() {
     document.querySelectorAll('.group-btn').forEach(btn => {
         const group = btn.getAttribute('data-group');
         const rawList = Array.isArray(GROUP_ACCESS[group]) ? GROUP_ACCESS[group] : [];
-        // ✅ فلترة القيم الفاضية عشان ["",] تعتبر مفتوحة للكل
         const allowedList = rawList.filter(Boolean);
 
         const isLocked = allowedList.length > 0 && allowedList.indexOf(currentHex) === -1;
@@ -196,7 +195,6 @@ export function setupGroupSelectionButtons() {
             const allowedList = rawList.filter(Boolean);
 
             if (allowedList.length > 0 && allowedList.indexOf(currentHex) === -1) {
-                // ✅ بدل alert العادي → مودال فيه زر نسخ الـ HEX
                 showLockedGroupModal(currentHex);
                 return;
             }
@@ -220,19 +218,29 @@ export function setupGroupSelectionButtons() {
     });
 }
 
+// ✅ دالة مشتركة لفتح شاشة اللعبة (بتشتغل من زر الخريطة وزر شاشة اختيار المجموعة)
+async function openGameOnly(e) {
+    if (e) e.stopPropagation();
+    console.log('🎮 فتح اللعبة فقط بدون إعادة تحميل');
+    try {
+        const mod = await import('../features/preload-game.js');
+        await mod.initPreloadSystem({ gameOnly: true });
+    } catch (err) {
+        console.error('❌ فشل فتح شاشة اللعبة:', err);
+    }
+}
+
 export function setupPreloadButton() {
     const preloadBtn = document.getElementById('preload-btn');
-    if (preloadBtn) {
-        preloadBtn.addEventListener('click', async function (e) {
-            e.stopPropagation();
-            console.log('🎮 فتح اللعبة فقط بدون إعادة تحميل');
-            try {
-                const mod = await import('../features/preload-game.js');
-                await mod.initPreloadSystem({ gameOnly: true });
-            } catch (err) {
-                console.error('❌ فشل فتح شاشة اللعبة:', err);
-            }
-        });
+    if (preloadBtn && preloadBtn.dataset.wired !== '1') {
+        preloadBtn.dataset.wired = '1';
+        preloadBtn.addEventListener('click', openGameOnly);
+    }
+
+    const gsGameBtn = document.getElementById('gs-game-btn');
+    if (gsGameBtn && gsGameBtn.dataset.wired !== '1') {
+        gsGameBtn.dataset.wired = '1';
+        gsGameBtn.addEventListener('click', openGameOnly);
     }
 }
 
