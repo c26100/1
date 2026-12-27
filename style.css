@@ -1081,23 +1081,80 @@ body:not(.search-is-open) #js-toggle-container { display: none !important; }
 .live-lb-empty .lb-retry-btn {
   margin-inline-start: 8px;
 }
-/* زر تحديث الموقع على شاشة اختيار المجموعة */
-.gs-update-btn {
-  margin-top: 14px;
-  padding: 8px 18px;
+/* ✅ إصلاح شاشة اختيار المجموعة */
+#group-selection-screen {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  min-height: 100svh;
+  width: 100vw;
+  box-sizing: border-box;
+  padding: 15px;
+  overflow-y: auto;
+}
+
+#group-selection-content {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  width: 100%;
+  max-width: 650px;
+  margin: 0 auto;
+}
+
+/* ✅ صف فيه زر تعديل الاسم + زر تحديث الكاش */
+#gs-top-actions {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  margin: 8px auto 18px;
+}
+
+.gs-action-btn {
+  margin: 0 !important;
+  padding: 8px 16px;
   border-radius: 20px;
-  border: 1px solid #ffca28;
-  background: rgba(255, 202, 40, 0.12);
-  color: #ffca28;
+  border: 1px solid #ffcc00;
+  background: rgba(255, 204, 0, 0.12);
+  color: #ffcc00;
   font-size: 13px;
   font-weight: bold;
   cursor: pointer;
   font-family: inherit;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   transition: background 0.2s, transform 0.15s;
 }
-.gs-update-btn:hover {
-  background: rgba(255, 202, 40, 0.25);
+.gs-action-btn:hover {
+  background: rgba(255, 204, 0, 0.25);
 }
-.gs-update-btn:active {
+.gs-action-btn:active {
   transform: scale(0.97);
+}
+
+/* شبكة الأزرار 8 مجموعات */
+#group-buttons {
+  width: 100%;
+}
+@media (orientation: portrait) {
+  #group-buttons {
+    grid-template-columns: repeat(2, 1fr);
+    grid-template-rows: repeat(4, auto);
+  }
+}
+@media (orientation: landscape) {
+  #group-buttons {
+    grid-template-columns: repeat(4, 1fr);
+    grid-template-rows: repeat(2, auto);
+  }
 }
