@@ -282,14 +282,32 @@ html, body {
 
 /* [003] شاشة اختيار المجموعة */
 #group-selection-screen {
-  display: flex; justify-content: center; align-items: center;
-  min-height: 100vh; min-height: 100svh; width: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  min-height: 100svh;
+  width: 100vw;
   background: radial-gradient(circle at 50% 20%, #1c2233 0%, #0d0d0d 55%, #000000 100%);
-  box-sizing: border-box; padding: 15px;
+  box-sizing: border-box;
+  padding: 15px;
+  overflow-y: auto;
+  position: relative;
+  z-index: 1;
+}
+#group-selection-screen.hidden {
+  display: none !important;
 }
 #group-selection-content {
-  text-align: center; width: 100%; max-width: 650px; margin: 0 auto;
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center;
+  width: 100%;
+  max-width: 650px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
 }
 #main-logo {
   width: 150px; max-width: 40vw; height: auto; margin-bottom: 15px;
@@ -1021,34 +1039,7 @@ body:not(.search-is-open) #js-toggle-container { display: none !important; }
   }
   #main-logo { animation: none; }
 }
-/* زر إعادة المحاولة للوحة الصدارة */
-.lb-retry-btn {
-  background: rgba(243, 156, 18, 0.15);
-  border: 1px solid #f39c12;
-  color: #f39c12;
-  border-radius: 6px;
-  padding: 2px 8px;
-  margin-inline-start: 6px;
-  cursor: pointer;
-  font-size: 12px;
-  line-height: 1.4;
-  vertical-align: middle;
-  font-family: inherit;
-  transition: background 0.2s, transform 0.15s;
-}
-.lb-retry-btn:hover {
-  background: rgba(243, 156, 18, 0.3);
-}
-.lb-retry-btn:active {
-  transform: scale(0.96);
-}
-.lb-retry-btn:disabled {
-  opacity: 0.6;
-  cursor: wait;
-}
-.live-lb-empty .lb-retry-btn {
-  margin-inline-start: 8px;
-}
+
 /* أزرار إعادة المحاولة/تحديث الكاش للوحة الصدارة */
 .lb-retry-btn,
 .lb-refresh-btn {
@@ -1080,30 +1071,6 @@ body:not(.search-is-open) #js-toggle-container { display: none !important; }
 }
 .live-lb-empty .lb-retry-btn {
   margin-inline-start: 8px;
-}
-/* ✅ إصلاح شاشة اختيار المجموعة */
-#group-selection-screen {
-  display: flex !important;
-  flex-direction: column !important;
-  justify-content: center;
-  align-items: center;
-  min-height: 100vh;
-  min-height: 100svh;
-  width: 100vw;
-  box-sizing: border-box;
-  padding: 15px;
-  overflow-y: auto;
-}
-
-#group-selection-content {
-  display: flex !important;
-  flex-direction: column !important;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  width: 100%;
-  max-width: 650px;
-  margin: 0 auto;
 }
 
 /* ✅ صف فيه زر تعديل الاسم + زر تحديث الكاش */
@@ -1140,21 +1107,4 @@ body:not(.search-is-open) #js-toggle-container { display: none !important; }
 }
 .gs-action-btn:active {
   transform: scale(0.97);
-}
-
-/* شبكة الأزرار 8 مجموعات */
-#group-buttons {
-  width: 100%;
-}
-@media (orientation: portrait) {
-  #group-buttons {
-    grid-template-columns: repeat(2, 1fr);
-    grid-template-rows: repeat(4, auto);
-  }
-}
-@media (orientation: landscape) {
-  #group-buttons {
-    grid-template-columns: repeat(4, 1fr);
-    grid-template-rows: repeat(2, auto);
-  }
 }
