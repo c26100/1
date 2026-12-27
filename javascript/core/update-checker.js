@@ -74,6 +74,23 @@ function setSiteText(text, autoClearMs = 0) {
     gsLabel.set(text, autoClearMs);
 }
 
+// ✅ رسالة حد GitHub API (403)
+function showRateLimitAlert() {
+    const now = Date.now();
+    if (showRateLimitAlert._last && now - showRateLimitAlert._last < 15000) return;
+    showRateLimitAlert._last = now;
+
+    alert(
+        '⚠️ خطأ 403 (تجاوز حد طلبات GitHub API)\n\n' +
+        'السبب:\n' +
+        'الحالي من اتصالك GitHub API (60 طلباً في الساعة) تم الوصول للحد المجاني لطلبات.\n\n' +
+        '🔄 ماذا يحدث الآن؟\n' +
+        'الموقع سيعتمد على الكاش المحلي (النسخ والملفات المحفوظة لديك) بشكل طبيعي، وكل شيء سيعمل بدون مشاكل.\n\n' +
+        '⏳ متى يعود التحديث؟\n' +
+        'سيتم تصفير عداد الطلبات تلقائياً عند بداية ساعة جديدة، وبعدها يمكنك الضغط على زر «تحديث الموقع» مرة أخرى.'
+    );
+}
+
 async function githubJson(url) {
     let controller = null;
     let timer = null;
@@ -88,7 +105,13 @@ async function githubJson(url) {
         if (controller) opts.signal = controller.signal;
         const res = await fetch(url, opts);
         if (res.status === 404) return null;
-        if (!res.ok) throw new Error(`GitHub API ${res.status}`);
+        if (!res.ok) {
+            const err = new Error(`GitHub API ${res.status}`);
+            err.status = res.status;
+            const remaining = res.headers ? res.headers.get('x-ratelimit-remaining') : null;
+            err.isRateLimit = (res.status === 403 || res.status === 429) && (remaining === '0' || remaining === null);
+            throw err;
+        }
         return await res.json();
     } finally {
         if (timer) clearTimeout(timer);
@@ -190,7 +213,13 @@ export async function checkForUpdates() {
         setSiteText(version ? `✅ محدّث (v${version})` : '✅ الموقع محدّث', 6000);
     } catch (err) {
         console.error('❌ خطأ أثناء التحقق من تحديث الموقع:', err);
-        setSiteText('⚠️ تعذر التحقق', 6000);
+        const isRate = !!(err && (err.isRateLimit || err.status === 403 || err.status === 429 || /403|429/.test(String(err.message))));
+        if (isRate) {
+            setSiteText('⚠️ حد GitHub (403)', 8000);
+            showRateLimitAlert();
+        } else {
+            setSiteText('⚠️ تعذر التحقق', 6000);
+        }
     } finally {
         siteBusy = false;
     }
