@@ -1,9 +1,9 @@
 // =====================================
 // wood-interface.js - واجهة عرض الملفات والمجلدات (HTML cards)
 // =====================================
-console.log('%c[wood-interface] v23 — HTML cards + uniform spacing + zoom sync', 'color:#0f0;font-weight:bold');
+console.log('%c[wood-interface] v24 — HTML cards + group-locked folders', 'color:#0f0;font-weight:bold');
 
-import { RAW_CONTENT_BASE, NAV_STATE, SUBJECT_FOLDERS, REPO_NAME, HIDDEN_FOLDERS } from '../core/config.js';
+import { RAW_CONTENT_BASE, NAV_STATE, SUBJECT_FOLDERS, REPO_NAME, HIDDEN_FOLDERS, FOLDER_GROUP_MAP } from '../core/config.js';
 import { normalizeArabic, autoTranslate, getDisplayName, resetBrowserZoom, getThumbUrl, escapeHTML, debounce } from '../core/utils.js';
 import { pushNavigationState, goToWood, getCurrentNavigationState, registerBackLayer, smoothScrollTo } from '../core/navigation.js';
 import { setSvgHref } from '../core/compat.js';
@@ -12,7 +12,12 @@ import { globalFileTree, currentGroup, currentFolder, setCurrentFolder } from '.
 import { updateDynamicSizes, fetchGlobalTree, refreshGlobalTree } from '../core/group-loader.js';
 import { isNativeApp } from '../features/sync-local.js';
 import { isOnlineNow, onNetworkChange, setupNetworkMonitor } from '../core/network.js';
-import {setupGroupChangeButton, setupGroupSelectionButtons, setupPreloadButton,setupResetButton, setupMoveToggleButton, setupSearchIcon, setupBackButtonInSVG,setupNetCheckButton, setupFixedControlsHover, setupNameButton} from './ui-controls.js';
+import {
+    setupGroupChangeButton, setupGroupSelectionButtons, setupPreloadButton,
+    setupResetButton, setupMoveToggleButton, setupSearchIcon,
+    setupBackButtonInSVG, setupNetCheckButton, setupFixedControlsHover,
+    setupNameButton
+} from './ui-controls.js';
 import { setupSearchInput, setupEyeToggleSystem } from './search-and-eye.js';
 
 const ALLOWED_EXTENSIONS = ['pdf','png','jpg','jpeg','webp','gif','heic','mp3','wav','m4a','aac','ogg','mp4','webm','pptx','ppt'];
@@ -63,6 +68,24 @@ if (typeof document !== 'undefined') {
     document.addEventListener('touchstart', () => { lastTouchAt = Date.now(); }, { passive: true, capture: true });
 }
 
+// ════════════════════════════════════════════════════
+// 🔒 فلترة المجلدات حسب المجموعة
+// ════════════════════════════════════════════════════
+function isPathAllowedForGroup(path, group) {
+    const normalized = String(path || '').replace(/^\/+|\/+$/g, '');
+    if (!normalized) return true;
+
+    const parts = normalized.split('/');
+    for (let i = 1; i <= parts.length; i++) {
+        const sub = parts.slice(0, i).join('/');
+        const allowed = FOLDER_GROUP_MAP[sub];
+        if (Array.isArray(allowed) && allowed.length > 0) {
+            if (!group || allowed.indexOf(group) === -1) return false;
+        }
+    }
+    return true;
+}
+
 function ensureNetworkSetup() {
     if (_networkListenerSetup) return;
     _networkListenerSetup = true;
@@ -91,7 +114,14 @@ async function getBrowserCachedFiles() {
                 const url = new URL(req.url);
                 if (url.hostname === 'raw.githubusercontent.com') {
                     const parts = url.pathname.split('/').filter(Boolean);
-                    if (parts.length >= 4) paths.add(parts.slice(3).map(decodeURIComponent).join('/'));
+                    if (parts.length >= 4) {
+                        const rawPath = parts.slice(3).map(decodeURIComponent).join('/');
+                        let normalized = rawPath;
+                        if (normalized.startsWith('thumbs/') && normalized.endsWith('.webp')) {
+                            normalized = normalized.slice('thumbs/'.length, -'.webp'.length);
+                        }
+                        paths.add(normalized);
+                    }
                 }
             } catch (e) {}
         }
@@ -267,20 +297,20 @@ function _buildFileCard(p, scale, minX, ctx) {
         el.appendChild(img);
     }
 
-const nameEl = document.createElement('div');
-nameEl.className = 'wood-card-name';
+    const nameEl = document.createElement('div');
+    nameEl.className = 'wood-card-name';
 
-const textEl = document.createElement('span');
-textEl.className = 'wood-card-name-text';
-textEl.textContent = p.cleanName;
+    const textEl = document.createElement('span');
+    textEl.className = 'wood-card-name-text';
+    textEl.textContent = p.cleanName;
 
-const iconEl = document.createElement('span');
-iconEl.className = 'wood-card-name-emoji';
-iconEl.textContent = emoji;
+    const iconEl = document.createElement('span');
+    iconEl.className = 'wood-card-name-emoji';
+    iconEl.textContent = emoji;
 
-nameEl.appendChild(textEl);
-nameEl.appendChild(iconEl);
-el.appendChild(nameEl);
+    nameEl.appendChild(textEl);
+    nameEl.appendChild(iconEl);
+    el.appendChild(nameEl);
 
     if (!downloaded) {
         const badge = document.createElement('div');
@@ -418,6 +448,16 @@ export async function updateWoodInterface() {
     await fetchGlobalTree();
     cleanStaleSWCache().catch(() => {});
 
+    // ✅ لو المستخدم حالياً جوه مجلد مش مسموح لمجموعته، نرجّعه لأقرب أب مسموح (أو root)
+    if (currentFolder && !isPathAllowedForGroup(currentFolder, currentGroup)) {
+        let p = currentFolder;
+        while (p && !isPathAllowedForGroup(p, currentGroup)) {
+            const idx = p.lastIndexOf('/');
+            p = idx > 0 ? p.substring(0, idx) : '';
+        }
+        setCurrentFolder(p);
+    }
+
     const query = normalizeArabic(searchInput ? searchInput.value : '');
 
     if (globalFileTree.length === 0 && query === '') {
@@ -432,6 +472,9 @@ export async function updateWoodInterface() {
     globalFileTree.forEach(item => {
         if (item.type !== 'blob') return;
         if (!isSupportedFile(item.path)) return;
+        // ✅ تخطي الملفات اللي جوه مجلدات مقفولة للمجموعة الحالية
+        if (!isPathAllowedForGroup(item.path, currentGroup)) return;
+
         let matches = true;
         if (query !== '') {
             const fileName = item.path.split('/').pop().toLowerCase();
@@ -489,6 +532,11 @@ export async function updateWoodInterface() {
         const name = pathParts[0];
         if (itemsMap.has(name)) return;
 
+        const fullItemPath = folderPrefix + name;
+
+        // ✅ تخطي المجلد/الملف لو مقفول للمجموعة الحالية
+        if (!isPathAllowedForGroup(fullItemPath, currentGroup)) return;
+
         const isDir = pathParts.length > 1 || item.type === 'tree';
         const isValidFile = isSupportedFile(item.path);
         const lowerName = name.toLowerCase();
@@ -503,7 +551,7 @@ export async function updateWoodInterface() {
         }
         const isHiddenFolder = HIDDEN_FOLDERS.some(h => h.toLowerCase() === lowerName) || name.charAt(0) === '.';
         if (isDir && !isHiddenFolder) {
-            itemsMap.set(name, { name, type: 'dir', path: folderPrefix + name, isSubject: isSubjectItem, subject: mainSubject });
+            itemsMap.set(name, { name, type: 'dir', path: fullItemPath, isSubject: isSubjectItem, subject: mainSubject });
         } else if (isValidFile && pathParts.length === 1) {
             itemsMap.set(name, { name, type: 'file', path: item.path, isSubject: isSubjectItem, subject: mainSubject });
         }

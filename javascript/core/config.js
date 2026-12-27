@@ -1,7 +1,9 @@
 // ============================================
 // config.js - الثوابت والإعدادات العامة
 // ============================================
-
+export const FOLDER_GROUP_MAP = {
+    'Biochemistry/Old mid': ['F'],
+};
 export const REPO_NAME = "1";
 export const APP_TITLE = "CS26";
 export const GITHUB_USER = "c26100";
