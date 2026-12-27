@@ -107,31 +107,31 @@ wed:["o","o"],
 },
 
 A: {
-maps: [{ number: 1, image: 'image/A/01.webp', weeks: [1], template: MINIMAL_TEMPLATE }],
+maps: [{ number: 1, image: 'image/A/01.webp', weeks: rng(1, 99), template: MINIMAL_TEMPLATE }],
 15: { sat: [""] }
 },
 B: {
-maps: [{ number: 1, image: 'image/B/01.webp', weeks: [1], template: MINIMAL_TEMPLATE }],
+maps: [{ number: 1, image: 'image/B/01.webp', weeks: rng(1, 99), template: MINIMAL_TEMPLATE }],
 15: { sat: [""] }
 },
 C: {
-maps: [{ number: 1, image: 'image/B/01.webp', weeks: [1], template: MINIMAL_TEMPLATE }],
+maps: [{ number: 1, image: 'image/B/01.webp', weeks: rng(1, 99), template: MINIMAL_TEMPLATE }],
 15: { sat: [""] }
 },
 D: {
-maps: [{ number: 1, image: 'image/B/01.webp', weeks: [1], template: MINIMAL_TEMPLATE }],
+maps: [{ number: 1, image: 'image/B/01.webp', weeks: rng(1, 99), template: MINIMAL_TEMPLATE }],
 15: { sat: [""] }
 },
 E: {
-maps: [{ number: 1, image: 'image/C/01.webp', weeks: [1], template: MINIMAL_TEMPLATE }],
+maps: [{ number: 1, image: 'image/C/01.webp', weeks: rng(1, 99), template: MINIMAL_TEMPLATE }],
 15: { sat: [""] }
 },
 G: {
-maps: [{ number: 1, image: 'image/G/01.webp', weeks: [1], template: MINIMAL_TEMPLATE }],
+maps: [{ number: 1, image: 'image/G/01.webp', weeks: rng(1, 99), template: MINIMAL_TEMPLATE }],
 15: { sat: [""] }
 },
 H: {
-maps: [{ number: 1, image: 'image/H/01.webp', weeks: [1], template: MINIMAL_TEMPLATE }],
+maps: [{ number: 1, image: 'image/H/01.webp', weeks: rng(1, 99), template: MINIMAL_TEMPLATE }],
 15: { sat: [""] }
 },
 };
