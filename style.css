@@ -1081,3 +1081,23 @@ body:not(.search-is-open) #js-toggle-container { display: none !important; }
 .live-lb-empty .lb-retry-btn {
   margin-inline-start: 8px;
 }
+/* زر تحديث الموقع على شاشة اختيار المجموعة */
+.gs-update-btn {
+  margin-top: 14px;
+  padding: 8px 18px;
+  border-radius: 20px;
+  border: 1px solid #ffca28;
+  background: rgba(255, 202, 40, 0.12);
+  color: #ffca28;
+  font-size: 13px;
+  font-weight: bold;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.2s, transform 0.15s;
+}
+.gs-update-btn:hover {
+  background: rgba(255, 202, 40, 0.25);
+}
+.gs-update-btn:active {
+  transform: scale(0.97);
+}

@@ -8,7 +8,7 @@ import { initPWAInstall, canInstallPWA, promptInstall, isInstalledPWA } from './
 
 const API = `https://api.github.com/repos/${GITHUB_USER}/${REPO_NAME}`;
 const RELEASE_CACHE_KEY = 'app_release_cache';
-const RELEASE_TTL_MS = 5 * 60 * 1000; // 5 دقايق بدل ساعة عشان ميزنقش نسخة قديمة
+const RELEASE_TTL_MS = 5 * 60 * 1000;
 const BUTTON_TEXT_MAX_WIDTH = 360;
 const CACHE_NAME_RE = /^semester-1-cache-v(\d+)$/;
 
@@ -66,7 +66,13 @@ function createLabel(textId) {
 }
 
 const siteLabel = createLabel('update-btn-text');
+const gsLabel = createLabel('gs-update-text');
 const appLabel = createLabel('app-btn-text');
+
+function setSiteText(text, autoClearMs = 0) {
+    siteLabel.set(text, autoClearMs);
+    gsLabel.set(text, autoClearMs);
+}
 
 async function githubJson(url) {
     let controller = null;
@@ -129,7 +135,9 @@ function siteBaseText(version) {
 
 async function refreshSiteButton() {
     const version = await getCurrentCacheVersion();
-    siteLabel.setBase(siteBaseText(version));
+    const base = siteBaseText(version);
+    siteLabel.setBase(base);
+    gsLabel.setBase(base);
     return version;
 }
 
@@ -162,7 +170,7 @@ async function checkWebUpdate() {
     }
     if (last === latest) return false;
 
-    siteLabel.set('🆕 جاري التحديث...');
+    setSiteText('🆕 جاري التحديث...');
     await clearAppCaches();
     lsSet('last_commit_sha', latest);
     try { localStorage.removeItem('cs26_tree_cache'); } catch (e) {}
@@ -175,14 +183,14 @@ export async function checkForUpdates() {
     if (siteBusy) return;
     siteBusy = true;
     await refreshSiteButton();
-    siteLabel.set('⏳ جاري التحقق...');
+    setSiteText('⏳ جاري التحقق...');
     try {
         if (await checkWebUpdate()) return;
         const version = await getCurrentCacheVersion();
-        siteLabel.set(version ? `✅ محدّث (v${version})` : '✅ الموقع محدّث', 6000);
+        setSiteText(version ? `✅ محدّث (v${version})` : '✅ الموقع محدّث', 6000);
     } catch (err) {
         console.error('❌ خطأ أثناء التحقق من تحديث الموقع:', err);
-        siteLabel.set('⚠️ تعذر التحقق', 6000);
+        setSiteText('⚠️ تعذر التحقق', 6000);
     } finally {
         siteBusy = false;
     }
@@ -249,7 +257,6 @@ function renderAppButton() {
             text = `📱 تحميل التطبيق ${tagLabel(release.tag)}`;
         }
     } else if (platform === 'android') {
-        // أولوية APK على أندرويد العادي
         text = release ? `📱 تحميل التطبيق ${tagLabel(release.tag)}` : '📱 تحميل التطبيق';
     } else if (canInstallPWA()) {
         text = '📲 تثبيت التطبيق';
@@ -258,7 +265,6 @@ function renderAppButton() {
     } else if (platform === 'ios') {
         text = '📱 تثبيت على iPhone';
     } else if (isDesktop(platform)) {
-        // ✅ بدل «متصفح فقط» — يدعم تثبيت اختصار
         text = '📲 تثبيت كاختصار';
     }
 
@@ -301,6 +307,16 @@ export async function initUpdateButtons() {
     renderAppButton();
     refreshSiteButton().catch(() => {});
 
+    // ✅ ربط زر التحديث في شاشة اختيار المجموعة
+    const gsBtn = document.getElementById('gs-update-btn');
+    if (gsBtn && gsBtn.dataset.wired !== '1') {
+        gsBtn.dataset.wired = '1';
+        gsBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            checkForUpdates();
+        });
+    }
+
     let installed = null;
     let release = appState.release;
     if (isAndroidLike(appState.platform)) {
@@ -321,7 +337,6 @@ export async function onAppButtonClick() {
 
     const platform = appState.platform;
 
-    // 1) تطبيق أندرويد الأصلي (APK): تحديث / تحميل
     if (appState.native) {
         appBusy = true;
         try {
@@ -347,12 +362,10 @@ export async function onAppButtonClick() {
         return;
     }
 
-    // 2) أندرويد متصفح عادي: تحميل APK مباشرة من أول ضغطة
     if (platform === 'android') {
         appBusy = true;
         try {
             appLabel.set('⏳ جاري تحضير التحميل...');
-            // نجيب أحدث Release مباشرة عشان مينزلش نسخة قديمة من الكاش
             let release = await getLatestRelease(true);
             appState.release = release;
             if (!release) release = appState.release;
@@ -375,7 +388,6 @@ export async function onAppButtonClick() {
         return;
     }
 
-    // 3) PWA / اختصار على الديسكتوب (وأندرويد Desktop Mode)
     if (canInstallPWA()) {
         appBusy = true;
         try {
@@ -392,13 +404,11 @@ export async function onAppButtonClick() {
         return;
     }
 
-    // 4) iOS
     if (platform === 'ios') {
         appLabel.set('📱 شارك ⬆️ ثم Add to Home Screen', 8000);
         return;
     }
 
-    // 5) ديسكتوب / وضع Desktop: إرشاد لتثبيت الاختصار بدل «متصفح فقط»
     if (isDesktop(platform)) {
         appLabel.set('📲 من قائمة المتصفح: تثبيت التطبيق / إنشاء اختصار', 8000);
         return;
