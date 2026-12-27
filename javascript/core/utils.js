@@ -216,7 +216,48 @@ let touchHoverActive = false;
 export function setTouchHoverActive(v) { touchHoverActive = !!v; }
 export function isTouchHoverActive() { return touchHoverActive; }
 
+// ✅ مزامنة ارتفاع الـ viewport (علاج الفراغ الأسود في أندرويد/الويب فيو)
+let _vpSyncWired = false;
+
+export function syncAppViewportHeight() {
+    const h = (window.visualViewport && window.visualViewport.height)
+        ? window.visualViewport.height
+        : window.innerHeight;
+    if (!h) return;
+
+    document.documentElement.style.setProperty('--app-vh', h + 'px');
+
+    const sc = document.getElementById('scroll-container');
+    const svg = document.getElementById('main-svg');
+    if (sc) sc.style.height = h + 'px';
+
+    if (svg) {
+        if (currentSvgZoom > MIN_SVG_ZOOM + 0.001) {
+            svg.style.transition = 'none';
+            svg.style.height = `${h * currentSvgZoom}px`;
+        } else {
+            svg.style.height = '';
+        }
+    }
+}
+
+function wireViewportSync() {
+    if (_vpSyncWired) return;
+    _vpSyncWired = true;
+
+    window.addEventListener('resize', syncAppViewportHeight);
+    window.addEventListener('orientationchange', () => setTimeout(syncAppViewportHeight, 150));
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', syncAppViewportHeight);
+    }
+    setTimeout(syncAppViewportHeight, 50);
+}
+
 export function setupMouseWheelZoom() {
+    // ✅ تحديث ارتفاع الشاشة أول حاجة قبل أي شرط
+    syncAppViewportHeight();
+    wireViewportSync();
+
     const container = document.getElementById('scroll-container');
     const svg = document.getElementById('main-svg');
     if (!container || !svg) return;
@@ -247,7 +288,6 @@ export function setupMouseWheelZoom() {
         if (!zoomed) container.scrollTop = 0;
         updateTouchAction();
 
-        // 🆕 dispatch svgzoom event
         try {
             window.dispatchEvent(new CustomEvent('svgzoom', { detail: { zoom: currentSvgZoom } }));
         } catch (e) {}
@@ -452,6 +492,8 @@ export function resetSvgZoom() {
         container.style.scrollBehavior = 'auto';
         container.style.touchAction = 'pan-x';
     }
+
+    try { syncAppViewportHeight(); } catch (e) {}
 
     try {
         window.dispatchEvent(new CustomEvent('svgzoom', { detail: { zoom: 1 } }));

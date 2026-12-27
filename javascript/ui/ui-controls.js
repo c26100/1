@@ -11,13 +11,146 @@ import { PersonalRecord, LeaderboardCache, queueScoreUpload } from '../features/
 import { loadLiveLeaderboard } from '../features/leaderboard-ui.js';
 import { hasProfanity, isCurrentUserBanned } from '../core/moderation.js';
 
+// ✅ نسخ نص للحافظة مع fallback
+async function copyTextToClipboard(text) {
+    const clean = String(text || '');
+    if (!clean) return false;
+    try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(clean);
+            return true;
+        }
+    } catch (e) {}
+    try {
+        const ta = document.createElement('textarea');
+        ta.value = clean;
+        ta.setAttribute('readonly', '');
+        ta.style.cssText = 'position:fixed;top:-1000px;left:-1000px;opacity:0;';
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, clean.length);
+        const ok = document.execCommand('copy');
+        ta.remove();
+        return !!ok;
+    } catch (e) {
+        return false;
+    }
+}
+
+// ✅ مودال المجموعة المقفلة + زر نسخ HEX
+export function showLockedGroupModal(hex) {
+    const cleanHex = String(hex || '').toUpperCase();
+
+    const existing = document.getElementById('locked-group-modal');
+    if (existing) existing.remove();
+
+    const overlay = document.createElement('div');
+    overlay.id = 'locked-group-modal';
+    overlay.style.cssText = [
+        'position:fixed', 'inset:0', 'z-index:999999',
+        'background:rgba(0,0,0,0.75)', 'display:flex',
+        'align-items:center', 'justify-content:center',
+        'padding:16px', 'direction:rtl',
+        "font-family:'Segoe UI',Tahoma,sans-serif"
+    ].join(';');
+
+    const box = document.createElement('div');
+    box.style.cssText = [
+        'width:100%', 'max-width:420px', 'background:#222',
+        'border:2px solid #ffcc00', 'border-radius:16px',
+        'padding:20px', 'text-align:center', 'color:#fff',
+        'box-shadow:0 15px 50px rgba(0,0,0,0.8)'
+    ].join(';');
+
+    box.innerHTML = `
+        <div style="font-size:22px;font-weight:bold;color:#ffcc00;margin-bottom:12px;">
+            🔒 هذه المجموعة مقفلة.
+        </div>
+        <div style="font-size:14px;color:#ccc;margin-bottom:8px;">
+            رقمك (HEX ID):
+        </div>
+        <div id="locked-hex-value" style="
+            font-family:monospace;font-size:20px;font-weight:bold;
+            color:#ffcc00;background:#111;border:1px solid #444;
+            border-radius:10px;padding:10px 14px;margin-bottom:16px;
+            user-select:all;letter-spacing:1px;
+        ">${escapeHTML(cleanHex)}</div>
+        <div style="font-size:13px;color:#aaa;line-height:1.7;margin-bottom:18px;">
+            تواصل مع المسؤول لتفعيل رقمك والدخول لهذه المجموعة.
+        </div>
+        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+            <button id="locked-copy-hex-btn" type="button" style="
+                flex:1;min-width:140px;padding:10px 16px;border-radius:10px;
+                border:1px solid #ffcc00;background:rgba(255,204,0,0.15);
+                color:#ffcc00;font-weight:bold;font-size:14px;cursor:pointer;
+            ">📋 نسخ الرقم</button>
+            <button id="locked-close-btn" type="button" style="
+                flex:1;min-width:100px;padding:10px 16px;border-radius:10px;
+                border:1px solid #555;background:#333;
+                color:#fff;font-weight:bold;font-size:14px;cursor:pointer;
+            ">حسناً</button>
+        </div>
+    `;
+
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+
+    const copyBtn = box.querySelector('#locked-copy-hex-btn');
+    const closeBtn = box.querySelector('#locked-close-btn');
+
+    const close = () => {
+        overlay.remove();
+    };
+
+    if (copyBtn) {
+        copyBtn.addEventListener('click', async () => {
+            if (copyBtn.disabled) return;
+            copyBtn.disabled = true;
+            const ok = await copyTextToClipboard(cleanHex);
+            if (ok) {
+                copyBtn.textContent = '✅ تم النسخ';
+                copyBtn.style.borderColor = '#2ecc71';
+                copyBtn.style.color = '#2ecc71';
+                copyBtn.style.background = 'rgba(46,204,113,0.15)';
+                setTimeout(() => {
+                    copyBtn.textContent = '📋 نسخ الرقم';
+                    copyBtn.style.borderColor = '#ffcc00';
+                    copyBtn.style.color = '#ffcc00';
+                    copyBtn.style.background = 'rgba(255,204,0,0.15)';
+                    copyBtn.disabled = false;
+                }, 1800);
+            } else {
+                copyBtn.textContent = '⚠️ تعذر النسخ';
+                setTimeout(() => {
+                    copyBtn.textContent = '📋 نسخ الرقم';
+                    copyBtn.disabled = false;
+                }, 1800);
+            }
+        });
+    }
+
+    if (closeBtn) closeBtn.addEventListener('click', close);
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+
+    const onKey = (e) => {
+        if (e.key === 'Escape') {
+            document.removeEventListener('keydown', onKey);
+            close();
+        }
+    };
+    document.addEventListener('keydown', onKey);
+}
+
 export function applyGroupLocks() {
     const currentHex = getStaticHexId();
 
     document.querySelectorAll('.group-btn').forEach(btn => {
         const group = btn.getAttribute('data-group');
-        const allowedList = GROUP_ACCESS[group];
-        const isLocked = Array.isArray(allowedList) && allowedList.indexOf(currentHex) === -1;
+        const rawList = Array.isArray(GROUP_ACCESS[group]) ? GROUP_ACCESS[group] : [];
+        // ✅ فلترة القيم الفاضية عشان ["",] تعتبر مفتوحة للكل
+        const allowedList = rawList.filter(Boolean);
+
+        const isLocked = allowedList.length > 0 && allowedList.indexOf(currentHex) === -1;
 
         var _oldLock = btn.querySelector('.group-lock');
         if (_oldLock) _oldLock.remove();
@@ -59,10 +192,12 @@ export function setupGroupSelectionButtons() {
         btn.addEventListener('click', async function () {
             const group = this.getAttribute('data-group');
             const currentHex = getStaticHexId();
-            const allowedList = GROUP_ACCESS[group];
+            const rawList = Array.isArray(GROUP_ACCESS[group]) ? GROUP_ACCESS[group] : [];
+            const allowedList = rawList.filter(Boolean);
 
-            if (Array.isArray(allowedList) && allowedList.indexOf(currentHex) === -1) {
-                alert(`🔒 هذه المجموعة مقفلة.\n\nرقمك (HEX ID): ${currentHex}\n\nتواصل مع المسؤول لتفعيل رقمك والدخول لهذه المجموعة.`);
+            if (allowedList.length > 0 && allowedList.indexOf(currentHex) === -1) {
+                // ✅ بدل alert العادي → مودال فيه زر نسخ الـ HEX
+                showLockedGroupModal(currentHex);
                 return;
             }
 
@@ -164,16 +299,13 @@ export function setupNameButton() {
         const deviceId = getDeviceId();
         try {
             if (score > 0) {
-                // ✅ تحديث الكاش المحلي بالاسم الجديد
                 LeaderboardCache.updateLocalScore(clean, score, deviceId);
-                // ✅ حفظ pending (واللي هيحاول يرفعه لوحده)
                 queueScoreUpload(clean, score, deviceId);
             }
         } catch (e) {
             console.warn('⚠️ فشل تحديث الاسم في الكاش:', e);
         }
 
-        // ✅ عرض لوحة الصدارة من الكاش المحلي (بدون طلب سحابة)
         const liveList = document.getElementById('liveLeaderboardList');
         const liveStatus = document.getElementById('liveLeaderboardStatus');
         if (liveList) {
