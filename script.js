@@ -86,7 +86,7 @@ async function autoLoadLastGroup() {
     }
 
     const savedGroup = localStorage.getItem('selectedGroup');
-    if (!savedGroup || !/^[A-F]$/.test(savedGroup)) {
+    if (!savedGroup || !/^[A-H]$/.test(savedGroup)) {
         console.log('📋 لا يوجد جروب محفوظ - عرض شاشة الاختيار');
         ensureGroupButtonsWired();
         return;

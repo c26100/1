@@ -3,6 +3,8 @@ export const GROUP_ACCESS = {
 A:[""],
 B:[""],
 C:[""],
+D:[""],
+E:[""],
 F:["CA6FA0E6"],
 };
 const rng = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
@@ -110,43 +112,26 @@ maps: [{ number: 1, image: 'image/A/01.webp', weeks: [1], template: MINIMAL_TEMP
 },
 B: {
 maps: [{ number: 1, image: 'image/B/01.webp', weeks: [1], template: MINIMAL_TEMPLATE }],
-1: { sat: ["o"] }
+15: { sat: ["o"] }
 },
 C: {
-maps: [{ number: 1, image: 'image/C/01.webp', weeks: [1], template: MINIMAL_TEMPLATE }],
-1: { sat: ["o"] }
+maps: [{ number: 1, image: 'image/B/01.webp', weeks: [1], template: MINIMAL_TEMPLATE }],
+15: { sat: ["o"] }
 },
 D: {
-maps: [{ number: 1, image: 'image/D/01.webp', weeks: rng(1, 13), template: MINIMAL_TEMPLATE }],
-1:{ sat: ["o"] },
-2:{ sat: ["o"] },
-3:{ sat: ["o"] },
-4:{ sat: ["o"] },
-5:{ sat: ["o"] },
-6:{ sat: ["o"] },
-7:{ sat: ["o"] },
-8:{ sat: ["o"] },
-9:{ sat: ["o"] },
-10: { sat: ["o"] },
-11: { sat: ["o"] },
-12: { sat: ["o"] },
-13: { sat: ["o"] },
+maps: [{ number: 1, image: 'image/B/01.webp', weeks: [1], template: MINIMAL_TEMPLATE }],
+15: { sat: ["o"] }
 },
 E: {
-maps: [{ number: 1, image: 'image/E/01.webp', weeks: rng(1, 13), template: MINIMAL_TEMPLATE }],
-1:{ sat: ["o"] },
-2:{ sat: ["o"] },
-3:{ sat: ["o"] },
-4:{ sat: ["o"] },
-5:{ sat: ["o"] },
-6:{ sat: ["o"] },
-7:{ sat: ["o"] },
-8:{ sat: ["o"] },
-9:{ sat: ["o"] },
-10: { sat: ["o"] },
-11: { sat: ["o"] },
-12: { sat: ["o"] },
-13: { sat: ["o"] },
+maps: [{ number: 1, image: 'image/C/01.webp', weeks: [1], template: MINIMAL_TEMPLATE }],
+15: { sat: ["o"] }
 },
-
+G: {
+maps: [{ number: 1, image: 'image/G/01.webp', weeks: [1], template: MINIMAL_TEMPLATE }],
+1: { sat: ["o"] }
+},
+H: {
+maps: [{ number: 1, image: 'image/H/01.webp', weeks: [1], template: MINIMAL_TEMPLATE }],
+1: { sat: ["o"] }
+},
 };
