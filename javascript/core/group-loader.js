@@ -5,7 +5,7 @@ import { TREE_API_URL, NAV_STATE } from './config.js';
 import { resetNavigationTo, goToWood } from './navigation.js';
 import { setCurrentGroup, setGlobalFileTree, globalFileTree } from './state.js';
 import { setSvgHref } from './compat.js';
-import { getCumulativeTranslate, getStaticHexId } from './utils.js';
+import { getCumulativeTranslate, getStaticHexId, normalizeStaticHex } from './utils.js';
 
 import { generateGroupSVG } from './svg-generator.js';
 import { GROUP_DATA, GROUP_ACCESS } from '../groups-data.js';
@@ -41,14 +41,14 @@ if (typeof document !== 'undefined') {
     document.addEventListener('touchstart', () => { lastUserInteractionAt = Date.now(); }, { capture: true, passive: true });
 }
 
-// ✅ فحص قفل المجموعة
+// ✅ بدّل isGroupAllowed
 export function isGroupAllowed(groupLetter) {
     if (!groupLetter) return false;
     const rawList = Array.isArray(GROUP_ACCESS[groupLetter]) ? GROUP_ACCESS[groupLetter] : [];
-    const allowedList = rawList.filter(Boolean);
+    const allowedList = rawList.filter(Boolean).map(normalizeStaticHex);
     if (allowedList.length === 0) return true;
     try {
-        return allowedList.indexOf(getStaticHexId()) !== -1;
+        return allowedList.indexOf(normalizeStaticHex(getStaticHexId())) !== -1;
     } catch (e) {
         return false;
     }

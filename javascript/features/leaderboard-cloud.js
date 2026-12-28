@@ -2,7 +2,7 @@
 // leaderboard-cloud.js - Cloud Leaderboard (Firebase RTDB REST)
 // ============================================
 import { LEADERBOARD_DB_URL, firebaseConfig, RECAPTCHA_SITE_KEY } from '../core/config.js';
-import { normalizeArabic, getStaticHexId } from '../core/utils.js';
+import { normalizeArabic, getStaticHexId, normalizeStaticHex } from '../core/utils.js';
 import { filterLeaderboard } from '../core/moderation.js';
 
 const TIMEOUT_MS = 5000;
@@ -63,9 +63,17 @@ async function fetchJson(url, opts) {
     let controller = null;
     let timer = null;
 
-    // التوكن قبل بدء مهلة الطلب. ac هو باراميتر App Check في RTDB
     const token = await getAppCheckToken();
-    const target = token ? `${url}?ac=${encodeURIComponent(token)}` : url;
+    let target = url;
+    if (token) {
+        try {
+            const u = new URL(url);
+            u.searchParams.set('ac', token);
+            target = u.toString();
+        } catch (e) {
+            target = `${url}?ac=${encodeURIComponent(token)}`;
+        }
+    }
 
     try {
         if (typeof AbortController !== 'undefined') {
@@ -83,19 +91,14 @@ async function fetchJson(url, opts) {
 
         if (!res.ok) {
             console.error('Firebase Error Details:', {
-                status: res.status,
-                url: url,
+                status: res.status, url: url,
                 method: finalOpts.method || 'GET',
                 response: responseText
             });
-
-            throw new Error(
-                `HTTP ${res.status}: ${responseText}`
-            );
+            throw new Error(`HTTP ${res.status}: ${responseText}`);
         }
 
         return responseText ? JSON.parse(responseText) : null;
-
     } finally {
         if (timer) clearTimeout(timer);
     }
@@ -105,28 +108,23 @@ export function cloudConfigured() {
     return isConfigured();
 }
 
-// ── خصائص الجهاز الثابتة (للتخزين مع السكور) ─────────
 function getDeviceTraits() {
     try {
         const w = (typeof screen !== 'undefined' && screen.width) ? Math.round(screen.width) : 0;
         const h = (typeof screen !== 'undefined' && screen.height) ? Math.round(screen.height) : 0;
         const screenStr = (w && h) ? `${Math.min(w, h)}x${Math.max(w, h)}` : '';
-
         const rawDpr = (typeof window !== 'undefined' && window.devicePixelRatio) ? Number(window.devicePixelRatio) : 0;
         const dpr = rawDpr ? (Math.round(rawDpr * 100) / 100) : 0;
-
         const ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
         let devType = 'Desktop';
         if (/(tablet|ipad|playbook|silk)|(android(?!.*mobi))/i.test(ua)) devType = 'Tablet';
         else if (/Mobile|Android|iP(hone|od)|IEMobile|BlackBerry|Kindle|Silk-Accelerated|(hpw|web)OS|Opera M(obi|ini)/.test(ua)) devType = 'Mobile';
-
         return { screen: screenStr, dpr: dpr, devType: devType };
     } catch (e) {
         return { screen: '', dpr: 0, devType: '' };
     }
 }
 
-// ✅ مفتاح الاسم الموحّد للدمج (حتى لو أجهزة مختلفة)
 export function nameKey(name) {
     try {
         const n = normalizeArabic(String(name || '').trim());
@@ -139,33 +137,35 @@ export function nameKey(name) {
 export async function fetchCloudTop5() {
     if (!isConfigured()) return null;
     try {
-        // ✅ بدون orderBy/limitToLast عشان ميتطلبش .indexOn
         const url = `${normalizeBaseUrl()}/${SCORE_KEY}.json`;
         const data = await fetchJson(url);
         if (!data) return [];
         if (typeof data !== 'object') return [];
 
+        // ✅ تطبيع staticHex + شيل التكرار
         const raw = Object.entries(data).map(([id, v]) => ({
             id: id,
             name: (v && typeof v.name === 'string') ? v.name.trim() : '',
-            staticHex: (v && v.staticHex) ? String(v.staticHex).toUpperCase() : '',
+            staticHex: normalizeStaticHex(v && v.staticHex ? String(v.staticHex) : ''),
             score: Number(v && v.score) || 0,
             device_id: (v && v.deviceId) || '',
             ts: (v && v.ts) || 0,
             screen: (v && v.screen) ? String(v.screen) : '',
             dpr: (v && v.dpr !== undefined && v.dpr !== null) ? String(v.dpr) : '',
-            devType: (v && v.devType) ? String(v.devType) : '',
-            staticHex: (v && v.staticHex) ? String(v.staticHex).toUpperCase() : ''
+            devType: (v && v.devType) ? String(v.devType) : ''
         }));
 
-        // ✅ فلترة الحظر + استبدال الأسماء غير اللائقة بالـ HEX
         const filtered = filterLeaderboard(raw);
 
-        // ✅ تجميع حسب الاسم الموحّد فقط (دمج عبر كل الأجهزة)
+        // ✅ دمج: name → staticHex → device_id
         const groups = new Map();
         for (const e of filtered) {
             const nk = nameKey(e.name);
-            const key = nk ? `name:${nk}` : `id:${e.device_id || e.id}`;
+            const hexKey = normalizeStaticHex(e.staticHex);
+            let key;
+            if (nk) key = `name:${nk}`;
+            else if (hexKey) key = `hex:${hexKey}`;
+            else key = `id:${e.device_id || e.id}`;
 
             let g = groups.get(key);
             if (!g) {
@@ -179,7 +179,7 @@ export async function fetchCloudTop5() {
                     screen: e.screen,
                     dpr: e.dpr,
                     devType: e.devType,
-                    staticHex: e.staticHex || '',
+                    staticHex: hexKey || '',
                     sanitized: !!e.sanitized
                 };
                 groups.set(key, g);
@@ -187,9 +187,8 @@ export async function fetchCloudTop5() {
                 if (e.device_id && g.deviceIds.indexOf(e.device_id) === -1) {
                     g.deviceIds.push(e.device_id);
                 }
-                if (e.staticHex && !g.staticHex) {
-                    g.staticHex = e.staticHex;
-                }
+                if (hexKey && !g.staticHex) g.staticHex = hexKey;
+
                 if (e.score > g.score) {
                     g.score = e.score;
                     g.id = e.id;
@@ -199,7 +198,7 @@ export async function fetchCloudTop5() {
                     g.screen = e.screen;
                     g.dpr = e.dpr;
                     g.devType = e.devType;
-                    if (e.staticHex) g.staticHex = e.staticHex;
+                    if (hexKey) g.staticHex = hexKey;
                     g.sanitized = !!e.sanitized;
                 } else if (e.ts > g.ts) {
                     g.ts = e.ts;
@@ -229,8 +228,12 @@ export async function pushCloudScore(name, score, deviceId) {
 
     const traits = getDeviceTraits();
 
+    // ✅ staticHex مطبع 9 chars
     let staticHex = '';
-    try { staticHex = (localStorage.getItem('static_hex_id') || '').toUpperCase(); } catch (e) {}
+    try { staticHex = normalizeStaticHex(localStorage.getItem('static_hex_id') || ''); } catch (e) {}
+
+    // ✅ لو الاسم فاضي — استخدم staticHex كـ name (عشان RTDB validate اللي بيطلب name.length >= 1)
+    const effectiveName = cleanName || staticHex;
 
     try {
         const url = `${normalizeBaseUrl()}/${SCORE_KEY}/${encodeURIComponent(cleanDevice)}.json`;
@@ -238,7 +241,7 @@ export async function pushCloudScore(name, score, deviceId) {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                name: cleanName,
+                name: effectiveName,
                 score: cleanScore,
                 deviceId: cleanDevice,
                 ts: Date.now(),
@@ -255,9 +258,6 @@ export async function pushCloudScore(name, score, deviceId) {
     }
 }
 
-// ── قفل staticHex ─────────────────────────────────────
-// hexLock/{key} هو الـ hex المعتمد: التطبيق يكتبه مرة واحدة، وبعدها يتعدّل من Firebase Console بس.
-// المفتاح عشوائي ومش معتمد على البصمة، لأنها بتتكرر بين الأجهزة المتشابهة.
 export async function syncHexOverride() {
     if (!isConfigured()) return;
     try {
@@ -277,10 +277,10 @@ export async function syncHexOverride() {
             return;
         }
 
-        const hex = String(saved).toUpperCase();
-        if (!/^[0-9a-f]{8}$/.test(hex) || hex === local) return;
+        const hex = normalizeStaticHex(String(saved));
+        if (!/^[0-9a-f]{9}$/.test(hex) || hex === local) return;
         localStorage.setItem('static_hex_id', hex);
-        location.reload(); // عشان فحص الجروبات والحظر يتعاد بالـ hex الصح
+        location.reload();
     } catch (e) {
         console.warn('⚠️ hex lock فشل:', e && e.message);
     }

@@ -1,6 +1,8 @@
 // ============================================
 // leaderboard-core.js
 // ============================================
+// أضف في أول الملف:
+import { normalizeStaticHex } from '../core/utils.js';
 import { filterLeaderboard } from '../core/moderation.js';
 import { FORMSPREE_URL } from '../core/config.js';
 import { cloudConfigured, fetchCloudTop5, pushCloudScore, nameKey } from './leaderboard-cloud.js';
@@ -35,89 +37,94 @@ export const LeaderboardCache = {
     invalidate() {
         try { localStorage.removeItem(LEADERBOARD_CACHE_KEY); } catch (e) {}
     },
-    updateLocalScore(name, score, deviceId) {
+
+
+
+  updateLocalScore(name, score, deviceId) {
+    try {
+        const current = this.loadStale() || [];
+        const cleanName = String(name || '').trim().slice(0, 30);
+        const cleanDevice = String(deviceId || '').slice(0, 64);
+        const cleanScore = Math.max(0, Math.floor(Number(score) || 0));
+        if (!cleanDevice) return current;
+
+        // ✅ staticHex مطبع 9 chars
+        let staticHex = '';
+        try { staticHex = normalizeStaticHex(localStorage.getItem('static_hex_id') || ''); } catch (e) {}
+
+        const now = Date.now();
+        const nk = nameKey(cleanName);
+        const traits = { screen: '', dpr: '', devType: '' };
         try {
-            const current = this.loadStale() || [];
+            if (typeof screen !== 'undefined') {
+                const w = Math.round(screen.width || 0);
+                const h = Math.round(screen.height || 0);
+                traits.screen = (w && h) ? `${Math.min(w, h)}x${Math.max(w, h)}` : '';
+            }
+            const rawDpr = (typeof window !== 'undefined' && window.devicePixelRatio) ? Number(window.devicePixelRatio) : 0;
+            traits.dpr = rawDpr ? (Math.round(rawDpr * 100) / 100) : '';
+        } catch (e) {}
 
-            // ✅ الاسم ممكن يكون فاضي — ممنوع fallback لـ 'Unknown'
-            const cleanName = String(name || '').trim().slice(0, 30);
-            const cleanDevice = String(deviceId || '').slice(0, 64);
-            const cleanScore = Math.max(0, Math.floor(Number(score) || 0));
-            if (!cleanDevice) return current;
+        let found = false;
+        const updated = current.map(e => {
+            if (!e) return e;
+            const ids = [e.device_id].concat(Array.isArray(e.deviceIds) ? e.deviceIds : []).filter(Boolean);
+            const eNk = nameKey(e.name);
+            const eHex = normalizeStaticHex(e.staticHex || '');
 
-            // ✅ HEX الجهاز الحالي (للعرض جنب الاسم)
-            let staticHex = '';
-            try {
-                staticHex = (localStorage.getItem('static_hex_id') || '').toUpperCase();
-            } catch (e) {}
+            const sameDevice = ids.indexOf(cleanDevice) !== -1;
+            const sameName = !!nk && eNk === nk;
+            // ✅ merge بالـ staticHex (يحل مشكلة entries القديمة/الجديدة)
+            const sameHex = !!eHex && !!staticHex && eHex === staticHex;
 
-            const now = Date.now();
-            const nk = nameKey(cleanName);
-            const traits = { screen: '', dpr: '', devType: '' };
-            try {
-                if (typeof screen !== 'undefined') {
-                    const w = Math.round(screen.width || 0);
-                    const h = Math.round(screen.height || 0);
-                    traits.screen = (w && h) ? `${Math.min(w, h)}x${Math.max(w, h)}` : '';
-                }
-                const rawDpr = (typeof window !== 'undefined' && window.devicePixelRatio) ? Number(window.devicePixelRatio) : 0;
-                traits.dpr = rawDpr ? (Math.round(rawDpr * 100) / 100) : '';
-            } catch (e) {}
-
-            let found = false;
-            const updated = current.map(e => {
-                if (!e) return e;
-                const ids = [e.device_id].concat(Array.isArray(e.deviceIds) ? e.deviceIds : []).filter(Boolean);
-                const eNk = nameKey(e.name);
-                const sameDevice = ids.indexOf(cleanDevice) !== -1;
-                const sameName = !!nk && eNk === nk;
-
-                if (sameDevice || sameName) {
-                    found = true;
-                    const prevScore = Number(e.score) || 0;
-                    const newScore = Math.max(prevScore, cleanScore);
-                    const newIds = Array.from(new Set(ids.concat(cleanDevice)));
-
-                    // ✅ لو السكور أعلى (أو مساوي) نحدّث الاسم والـ device_id والـ staticHex
-                    const takeNew = cleanScore >= prevScore;
-                    return Object.assign({}, e, {
-                        score: newScore,
-                        name: takeNew ? cleanName : (e.name || ''),
-                        device_id: takeNew ? cleanDevice : (e.device_id || cleanDevice),
-                        deviceIds: newIds,
-                        staticHex: takeNew
-                            ? (staticHex || e.staticHex || '')
-                            : (e.staticHex || staticHex),
-                        ts: now
-                    });
-                }
-                return e;
-            });
-
-            if (!found) {
-                updated.push({
-                    id: cleanDevice,
-                    name: cleanName,
-                    score: cleanScore,
-                    device_id: cleanDevice,
-                    deviceIds: [cleanDevice],
-                    ts: now,
-                    screen: traits.screen,
-                    dpr: traits.dpr,
-                    devType: traits.devType,
-                    staticHex: staticHex
+            if (sameDevice || sameName || sameHex) {
+                found = true;
+                const prevScore = Number(e.score) || 0;
+                const newScore = Math.max(prevScore, cleanScore);
+                const newIds = Array.from(new Set(ids.concat(cleanDevice)));
+                const takeNew = cleanScore >= prevScore;
+                return Object.assign({}, e, {
+                    score: newScore,
+                    name: takeNew ? cleanName : (e.name || ''),
+                    device_id: takeNew ? cleanDevice : (e.device_id || cleanDevice),
+                    deviceIds: newIds,
+                    staticHex: takeNew
+                        ? (staticHex || eHex || '')
+                        : (eHex || staticHex),
+                    ts: now
                 });
             }
+            return e;
+        });
 
-            updated.sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0));
-            const top5 = updated.slice(0, MAX_CLOUD_SCORES);
-            this.save(top5);
-            return top5;
-        } catch (e) {
-            return this.loadStale() || [];
+        if (!found) {
+            updated.push({
+                id: cleanDevice,
+                name: cleanName,
+                score: cleanScore,
+                device_id: cleanDevice,
+                deviceIds: [cleanDevice],
+                ts: now,
+                screen: traits.screen,
+                dpr: traits.dpr,
+                devType: traits.devType,
+                staticHex: staticHex
+            });
         }
+
+        updated.sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0));
+        const top5 = updated.slice(0, MAX_CLOUD_SCORES);
+        this.save(top5);
+        return top5;
+    } catch (e) {
+        return this.loadStale() || [];
     }
-};
+  }
+  
+            
+
+          
+        }
 
 export const PersonalRecord = {
     get() {

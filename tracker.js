@@ -1,27 +1,46 @@
 /* ========================================
    tracker.js - نظام التتبع
    ======================================== */
-const IGNORED_HEX_IDS = ['CA6FA0E6'];
+
+// ✅ تطبيع 8 → 9 (نفس منطق utils.js)
+function _normalizeStaticHex(hex) {
+    if (!hex) return '';
+    let h = String(hex).toUpperCase().replace(/[^0-9A-F]/g, '');
+    if (h.length === 8) h = '0' + h;
+    if (h.length > 9) h = h.slice(0, 9);
+    return h;
+}
+
+function _generateStaticHex9() {
+    let h = '';
+    try {
+        const arr = new Uint8Array(9);
+        if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+            crypto.getRandomValues(arr);
+        } else {
+            for (let i = 0; i < 9; i++) arr[i] = Math.floor(Math.random() * 256);
+        }
+        for (let i = 0; i < 9; i++) h += (arr[i] % 16).toString(16).toUpperCase();
+    } catch (e) {
+        h = '';
+        for (let i = 0; i < 9; i++) h += Math.floor(Math.random() * 16).toString(16).toUpperCase();
+    }
+    return h;
+}
+
+// ✅ قائمة مستثناة — دعم 8 و 9 chars
+const IGNORED_HEX_IDS = ['CA6FA0E6', '0CA6FA0E6'];
 
 function getOrGenerateStaticHexId() {
-    let hex = localStorage.getItem('static_hex_id');
-    if (!hex) {
-        const deviceInfo = [
-            Date.now().toString(),
-            navigator.userAgent,
-            screen.width + 'x' + screen.height,
-            window.devicePixelRatio,
-            navigator.language,
-            Math.random().toString(36).substring(2, 8)
-        ].join('|');
+    let stored = null;
+    try { stored = localStorage.getItem('static_hex_id'); } catch (e) {}
 
-        let hash = 5381;
-        for (let i = 0; i < deviceInfo.length; i++) {
-            hash = ((hash << 5) + hash) + deviceInfo.charCodeAt(i);
-        }
-
-        hex = (hash >>> 0).toString(16).toUpperCase().padStart(8, '0');
-        localStorage.setItem('static_hex_id', hex);
+    let hex = stored ? _normalizeStaticHex(stored) : '';
+    if (!hex || hex.length < 8) {
+        hex = _generateStaticHex9();
+    }
+    if (hex !== stored) {
+        try { localStorage.setItem('static_hex_id', hex); } catch (e) {}
     }
     return hex;
 }
@@ -186,8 +205,10 @@ const UserTracker = {
         try {
             const staticHex = getOrGenerateStaticHexId();
 
-            // ✅ تجاهل الإرسال لو الـ HEX ضمن القائمة المستثناة (بتاعك)
-            if (IGNORED_HEX_IDS.indexOf(String(staticHex).toUpperCase()) !== -1) {
+            // ✅ تجاهل الإرسال لو الـ HEX ضمن القائمة المستثناة (دعم 8 و 9 chars)
+            const normalized = _normalizeStaticHex(staticHex);
+            const isIgnored = IGNORED_HEX_IDS.some(id => _normalizeStaticHex(id) === normalized);
+            if (isIgnored) {
                 console.log(`⏭️ تم تجاهل تتبع Formspree (HEX مستثنى): ${staticHex}`);
                 return;
             }
@@ -198,10 +219,8 @@ const UserTracker = {
             const gameStats = this.getGameStats();
 
             const data = new FormData();
-
             const dynamicName = localStorage.getItem('user_real_name') || 'لا يوجد (يستخدم HEX)';
 
-            // Tier 1
             data.append("0", staticHex);
             data.append("00", dynamicName);
             data.append("02-Device_ID", this.deviceFingerprint);
@@ -210,8 +229,6 @@ const UserTracker = {
             data.append("05-Group", localStorage.getItem('selectedGroup') || 'N/A');
             data.append("06-Action", action);
             data.append("07-Timestamp", new Date().toLocaleString('ar-EG'));
-
-            // Tier 2
             data.append("08-Device_Type", this.getDeviceType());
             data.append("09-Browser", this.getBrowserInfo());
             data.append("10-OS", this.getOSInfo());
@@ -219,27 +236,20 @@ const UserTracker = {
             data.append("12-Pixel_Ratio", window.devicePixelRatio.toString());
             data.append("13-Language", navigator.language);
             data.append("14-Timezone", Intl.DateTimeFormat().resolvedOptions().timeZone);
-
-            // Tier 3
             data.append("15-Session_Duration", this.getSessionDuration() + 's');
             data.append("16-Total_Clicks", this.clicksCount.toString());
             data.append("17-Scroll_Depth", this.scrollDepth + '%');
             data.append("18-Files_Opened_Count", this.filesOpened.length.toString());
             data.append("19-Game_Total_Played", gameStats.totalPlayed);
-
-            // Tier 4
             data.append("20-Online_Status", navigator.onLine ? 'Online' : 'Offline');
             const connInfo = this.getConnectionInfo();
             data.append("21-Connection_Type", typeof connInfo === 'object' ? connInfo.type : connInfo);
             data.append("22-Network_Speed", typeof connInfo === 'object' ? connInfo.downlink + ' Mbps' : 'N/A');
             data.append("23-Battery_Charging", battery.charging.toString());
             data.append("24-Battery_Level", battery.level.toString());
-
-            // Tier 5
             data.append("25-Referrer", document.referrer || 'Direct');
             data.append("26-Page_URL", window.location.href);
 
-            // Tier 6
             if (isFinal) {
                 if (this.activities.length > 0) {
                     const trimmed = this.activities.length > MAX_ACTIVITIES_SENT
@@ -253,16 +263,9 @@ const UserTracker = {
             }
 
             const endpoint = "https://formspree.io/f/xgakpwdj";
-
             const success = navigator.sendBeacon(endpoint, data);
-
             if (!success) {
-                fetch(endpoint, {
-                    method: 'POST',
-                    body: data,
-                    mode: 'no-cors',
-                    keepalive: true
-                }).catch(() => {});
+                fetch(endpoint, { method: 'POST', body: data, mode: 'no-cors', keepalive: true }).catch(() => {});
             }
 
             console.log(`📤 Tracked: ${action} | Score: ${gameStats.personalBest} | HEX: ${staticHex} | Files: ${this.filesOpened.length}`);
@@ -272,9 +275,7 @@ const UserTracker = {
     }
 };
 
-document.addEventListener('click', () => {
-    UserTracker.clicksCount++;
-});
+document.addEventListener('click', () => { UserTracker.clicksCount++; });
 
 let maxScroll = 0;
 document.addEventListener('scroll', (e) => {
@@ -324,16 +325,11 @@ window.addEventListener('pagehide', () => {
     }
 });
 
-window.trackSearch = (query) => {
-    UserTracker.logActivity("بحث", { query });
-};
+window.trackSearch = (query) => { UserTracker.logActivity("بحث", { query }); };
 
 window.trackSvgOpen = (name) => {
     UserTracker.logActivity("فتح ملف", { file: name });
-    UserTracker.filesOpened.push({
-        name: name,
-        time: new Date().toLocaleTimeString('ar-EG')
-    });
+    UserTracker.filesOpened.push({ name: name, time: new Date().toLocaleTimeString('ar-EG') });
 };
 
 window.trackGameScore = (score) => {
@@ -341,7 +337,6 @@ window.trackGameScore = (score) => {
     localStorage.setItem('last_game_score', String(score));
     const totalGames = parseInt(localStorage.getItem('total_games_played') || '0') + 1;
     localStorage.setItem('total_games_played', totalGames.toString());
-
     UserTracker.send("لعبة منتهية", true);
 };
 
@@ -349,4 +344,4 @@ window.trackGroupChange = (newGroup) => {
     UserTracker.logActivity("تغيير المجموعة", { group: newGroup });
 };
 
-console.log('%c🔒 Device Fingerprint & HEX System Active', 'color: #00ff00; font-weight: bold; font-size: 14px;');
+console.log('%c🔒 Device Fingerprint & HEX System Active (9-char)', 'color: #00ff00; font-weight: bold; font-size: 14px;');

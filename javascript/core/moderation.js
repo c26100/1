@@ -1,7 +1,7 @@
 // ============================================
 // moderation.js - فلترة الأسماء المحظورة وحظر المستخدمين
 // ============================================
-import { normalizeArabic } from './utils.js';
+import { normalizeArabic, normalizeStaticHex } from './utils.js';
 
 export const ALLOWLIST = [
     'ahmed', 'mohamed', 'mahmoud', 'omar', 'ali', 'george', 'sara', 'nour',
@@ -19,7 +19,7 @@ export const PROFANITY_LIST = [
 ];
 
 export const BANNED_HEX_IDS = [
-    // '707AECFC',
+    // '0' + '707AECFC',
 ];
 
 export const BANNED_DEVICE_IDS = [
@@ -30,9 +30,7 @@ function squash(text) {
     return normalizeArabic(text).replace(/[\s\-_.,!?*0-9]/g, '');
 }
 
-const _normBad = PROFANITY_LIST
-    .map(w => squash(w))
-    .filter(Boolean);
+const _normBad = PROFANITY_LIST.map(w => squash(w)).filter(Boolean);
 
 export function hasProfanity(name) {
     if (!name) return false;
@@ -46,7 +44,8 @@ export function hasProfanity(name) {
 
 export function isBannedHex(hex) {
     if (!hex) return false;
-    return BANNED_HEX_IDS.indexOf(String(hex).toUpperCase()) !== -1;
+    const normalized = normalizeStaticHex(hex);
+    return BANNED_HEX_IDS.some(b => normalizeStaticHex(b) === normalized);
 }
 
 export function isBannedDevice(deviceId) {
@@ -55,7 +54,7 @@ export function isBannedDevice(deviceId) {
 }
 
 export function getCurrentHex() {
-    try { return (localStorage.getItem('static_hex_id') || '').toUpperCase(); }
+    try { return normalizeStaticHex(localStorage.getItem('static_hex_id') || ''); }
     catch (e) { return ''; }
 }
 
@@ -68,31 +67,29 @@ export function isCurrentUserBanned() {
     return isBannedHex(getCurrentHex()) || isBannedDevice(getCurrentDeviceId());
 }
 
-// ✅ HEX احتياطي للعرض لو الاسم مرفوض
+// ✅ HEX fallback للعرض (9 chars)
 export function getHexFallback(entry) {
     if (!entry) return 'UNKNOWN';
-    if (entry.staticHex) return String(entry.staticHex).toUpperCase();
+    if (entry.staticHex) return normalizeStaticHex(entry.staticHex);
     const dev = entry.device_id || entry.deviceId || entry.id || '';
-    return dev ? String(dev).slice(0, 8).toUpperCase() : 'UNKNOWN';
+    return dev ? String(dev).slice(0, 9).toUpperCase() : 'UNKNOWN';
 }
 
-// ✅ بدل حذف اللاعب بسبب اسمه، نستبدل الاسم بالـ HEX
+// ✅ بدل حذف اللاعب → استبدال الاسم بالـ HEX
 export function filterLeaderboard(entries) {
     if (!Array.isArray(entries)) return entries;
     const result = [];
 
     for (const e of entries) {
         if (!e) continue;
-
-        // الحظر الكامل (Device / HEX) لسه بيشيل اللاعب بالكامل
         if (isBannedDevice(e.device_id) || isBannedHex(e.staticHex)) continue;
 
         let rawName = (typeof e.name === 'string') ? e.name.trim() : '';
-        let staticHex = e.staticHex ? String(e.staticHex).toUpperCase() : '';
+        let staticHex = normalizeStaticHex(e.staticHex || '');
 
         // ✅ سجلات قديمة: الاسم كان HEX 8 حروف ومفيش staticHex
         if (!staticHex && /^[0-9a-f]{8}$/i.test(rawName)) {
-            staticHex = rawName.toUpperCase();
+            staticHex = normalizeStaticHex(rawName);
             rawName = '';
         }
         if (rawName === 'Unknown') rawName = '';
@@ -100,7 +97,6 @@ export function filterLeaderboard(entries) {
         e.name = rawName;
         e.staticHex = staticHex;
 
-        // الاسم غير اللائق → يتفضّى (الـ HEX يظهر لوحده)
         if (e.name && hasProfanity(e.name)) {
             e.name = '';
             e.sanitized = true;

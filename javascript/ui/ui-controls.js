@@ -3,7 +3,7 @@
 // ============================================
 
 import { APP_TITLE, REPO_NAME, NAV_STATE } from '../core/config.js';
-import { clearAppCaches, getStaticHexId, escapeHTML, getDeviceId } from '../core/utils.js';
+import { clearAppCaches, getStaticHexId, normalizeStaticHex, escapeHTML, getDeviceId } from '../core/utils.js';
 import { goToWood, pushNavigationState, goToMapEnd } from '../core/navigation.js';
 import { GROUP_ACCESS } from '../groups-data.js';
 import { verifyOnline, isOnlineNow, onNetworkChange } from '../core/network.js';
@@ -41,15 +41,16 @@ async function copyTextToClipboard(text) {
 
 // ✅ مودال المجموعة المقفلة — تصميم احترافي + زر واتساب
 export function showLockedGroupModal(hex, groupLetter = '') {
-    const cleanHex = String(hex || '').toUpperCase();
+    // ✅ تطبيع HEX (8 → 9 chars)
+    const cleanHex = normalizeStaticHex(hex || '');
 
     const existing = document.getElementById('locked-group-modal');
     if (existing) existing.remove();
 
     const waText = groupLetter
-    ? `(${groupLetter}) ${APP_TITLE}/${REPO_NAME}_${cleanHex}`
-    : `${APP_TITLE}/${REPO_NAME}_${cleanHex}`;
-  
+        ? `(${groupLetter}) ${APP_TITLE}/${REPO_NAME}_${cleanHex}`
+        : `${APP_TITLE}/${REPO_NAME}_${cleanHex}`;
+
     const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(waText)}`;
 
     const overlay = document.createElement('div');
@@ -231,12 +232,13 @@ export function showLockedGroupModal(hex, groupLetter = '') {
 }
 
 export function applyGroupLocks() {
-    const currentHex = getStaticHexId();
+    // ✅ تطبيع HEX (9 chars) + تطبيع قائمة المسموحين
+    const currentHex = normalizeStaticHex(getStaticHexId());
 
     document.querySelectorAll('.group-btn').forEach(btn => {
         const group = btn.getAttribute('data-group');
         const rawList = Array.isArray(GROUP_ACCESS[group]) ? GROUP_ACCESS[group] : [];
-        const allowedList = rawList.filter(Boolean);
+        const allowedList = rawList.filter(Boolean).map(normalizeStaticHex);
 
         const isLocked = allowedList.length > 0 && allowedList.indexOf(currentHex) === -1;
 
@@ -279,9 +281,10 @@ export function setupGroupSelectionButtons() {
 
         btn.addEventListener('click', async function () {
             const group = this.getAttribute('data-group');
-            const currentHex = getStaticHexId();
+            // ✅ تطبيع HEX + قائمة المسموحين
+            const currentHex = normalizeStaticHex(getStaticHexId());
             const rawList = Array.isArray(GROUP_ACCESS[group]) ? GROUP_ACCESS[group] : [];
-            const allowedList = rawList.filter(Boolean);
+            const allowedList = rawList.filter(Boolean).map(normalizeStaticHex);
 
             if (allowedList.length > 0 && allowedList.indexOf(currentHex) === -1) {
                 showLockedGroupModal(currentHex, group);

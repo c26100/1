@@ -7,7 +7,7 @@ import { setupBackButton } from './javascript/core/navigation.js';
 import { preventInteractionWhenHidden, initWoodUI, updateWelcomeMessages } from './javascript/ui/wood-interface.js';
 import { initPDFViewer } from './javascript/ui/pdf-viewer.js';
 import { initializeGroup } from './javascript/core/group-loader.js';
-import { resetBrowserZoom, setupMouseWheelZoom, getStaticHexId } from './javascript/core/utils.js';
+import { resetBrowserZoom, setupMouseWheelZoom, getStaticHexId, normalizeStaticHex } from './javascript/core/utils.js';
 import { isCurrentUserBanned, showBanScreen } from './javascript/core/moderation.js';
 import { GROUP_ACCESS } from './javascript/groups-data.js';
 import { applyGroupLocks, showLockedGroupModal } from './javascript/ui/ui-controls.js';
@@ -15,9 +15,9 @@ import { applyGroupLocks, showLockedGroupModal } from './javascript/ui/ui-contro
 function canAccessGroup(group) {
     if (!group) return false;
     const rawList = Array.isArray(GROUP_ACCESS[group]) ? GROUP_ACCESS[group] : [];
-    const allowedList = rawList.filter(Boolean);
+    const allowedList = rawList.filter(Boolean).map(normalizeStaticHex);
     if (allowedList.length === 0) return true;
-    return allowedList.indexOf(getStaticHexId()) !== -1;
+    return allowedList.indexOf(normalizeStaticHex(getStaticHexId())) !== -1;
 }
 
 function kickOutToGroupSelection(showModal = true) {

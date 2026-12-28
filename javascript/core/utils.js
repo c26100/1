@@ -4,24 +4,59 @@
 import { translationMap, RAW_CONTENT_BASE, THUMBS_DIR } from './config.js';
 import { thumbIndex, globalFileTree } from './state.js';
 
-export function getStaticHexId() {
-    let hex = localStorage.getItem('static_hex_id');
-    if (!hex) {
-        const deviceInfo = [
-            Date.now().toString(), navigator.userAgent,
-            screen.width + 'x' + screen.height,
-            window.devicePixelRatio, navigator.language,
-            Math.random().toString(36).substring(2, 8)
-        ].join('|');
-        let hash = 5381;
-        for (let i = 0; i < deviceInfo.length; i++) {
-            hash = ((hash << 5) + hash) + deviceInfo.charCodeAt(i);
+// ✅ تطبيع الـ staticHex: 8 chars → 9 chars (pad 0 على اليسار)
+export function normalizeStaticHex(hex) {
+    if (!hex) return '';
+    let h = String(hex).toUpperCase().replace(/[^0-9A-F]/g, '');
+    if (h.length === 8) h = '0' + h;
+    if (h.length > 9) h = h.slice(0, 9);
+    return h;
+}
+
+// ✅ توليد staticHex 9 chars جديد
+export function generateStaticHex9() {
+    let h = '';
+    try {
+        const arr = new Uint8Array(9);
+        if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+            crypto.getRandomValues(arr);
+        } else {
+            for (let i = 0; i < 9; i++) arr[i] = Math.floor(Math.random() * 256);
         }
-        hex = (hash >>> 0).toString(16).toUpperCase().padStart(8, '0');
-        localStorage.setItem('static_hex_id', hex);
+        for (let i = 0; i < 9; i++) h += (arr[i] % 16).toString(16).toUpperCase();
+    } catch (e) {
+        h = '';
+        for (let i = 0; i < 9; i++) h += Math.floor(Math.random() * 16).toString(16).toUpperCase();
     }
+    return h;
+}
+
+// ✅ memoization عشان نتجنب race + migration تلقائية
+let _cachedHex = null;
+
+export function getStaticHexId() {
+    if (_cachedHex) return _cachedHex;
+
+    let stored = null;
+    try { stored = localStorage.getItem('static_hex_id'); } catch (e) {}
+
+    let hex = stored ? normalizeStaticHex(stored) : '';
+
+    // لو مش موجود أو غير صالح (أقل من 8 hex chars) → نولّد جديد
+    if (!hex || hex.length < 8) {
+        hex = generateStaticHex9();
+    }
+
+    // نحفظ لو تغيّر (migration من 8 لـ 9)
+    if (hex !== stored) {
+        try { localStorage.setItem('static_hex_id', hex); } catch (e) {}
+    }
+
+    _cachedHex = hex;
     return hex;
 }
+
+// (باقي الدوال — بدون تغيير: normalizeArabic, autoTranslate, escapeHTML, ...)
 
 export function normalizeArabic(text) {
     if (!text) return '';
@@ -133,7 +168,9 @@ export function getDeviceId() {
     return getStaticHexId();
 }
 
-// wrapText — canvas measureText
+// (wrapText + zoom + viewport + caches — بدون تغيير)
+// ... نفس الكود الأصلي من utils.js
+
 let _measureCtx = null;
 const _measureCache = new Map();
 
@@ -155,6 +192,46 @@ function measureTextWidth(text, font) {
     if (_measureCache.size > 5000) _measureCache.clear();
     _measureCache.set(key, w);
     return w;
+}
+
+export function wrapText(el, maxW) {
+    const txt = el.getAttribute('data-original-text');
+    if (!txt) return { lines: 0, height: 0 };
+
+    const words = txt.split(/\s+/);
+    el.textContent = '';
+
+    const fs = parseFloat(el.style.fontSize) || 10;
+    const font = `${el.style.fontWeight || 'normal'} ${fs}px ${el.style.fontFamily || 'Arial'}`;
+    const lh = fs * 1.1;
+    const xAttr = el.getAttribute('x') || '0';
+
+    let ts = document.createElementNS('http://www.w3.org/2000/svg', 'tspan');
+    ts.setAttribute('x', xAttr);
+    ts.setAttribute('dy', '0');
+    el.appendChild(ts);
+
+    let line = '';
+    let lines = 1;
+
+    words.forEach(word => {
+        const test = line + (line ? ' ' : '') + word;
+        if (measureTextWidth(test, font) > maxW - 5 && line) {
+            ts.textContent = line;
+            ts = document.createElementNS('http://www.w3.org/2000/svg', 'tspan');
+            ts.setAttribute('x', xAttr);
+            ts.setAttribute('dy', lh + 'px');
+            ts.textContent = word;
+            el.appendChild(ts);
+            line = word;
+            lines++;
+        } else {
+            line = test;
+        }
+    });
+    if (line) ts.textContent = line;
+
+    return { lines, height: lines * lh };
 }
 
 export function wrapText(el, maxW) {
