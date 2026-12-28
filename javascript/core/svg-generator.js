@@ -14,12 +14,7 @@ function isPlaceholder(href) {
 
 function getAttrs(item) {
   if (item == null) return { cls: DEFAULT_SLOT_CLASS, href: '' };
-
-  if (typeof item === 'string') {
-    if (item === 'o' || item === 'O') {
-      return { cls: 'm ', href: './X.pdf' };
-    }
-    // "x" = شفاف/معطّل
+  {
     if (item === 'x' || item === 'X') {
       return { cls: 'x', href: '' };
     }

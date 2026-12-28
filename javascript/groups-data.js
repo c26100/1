@@ -21,16 +21,17 @@ maps: [
 {number: 2,image: 'image/F/02.webp',weeks: rng(12, 15),template: F_MAP2_TEMPLATE}
 ],
 15:{
+wed:["o","o"],
 sat:["o","o","x"],
-sun:["x"],
-tue:["x","x"],
+sun:["x","o","o"],
+tue:["x","x","o","o"],
 },14:{
 wed:["x",{cls:"m l",href:"./Computing/Lecture/12_Function.pdf"}],
 tue:["x","x","o","o"],
 sun:["x","x","x"],
 sat:["o","x",{cls:"m l",href:"./Biochemistry/Lecture/12_Genetic code.pdf"}],
 },13:{
-tue:[{cls:"m s",href:"./Precalculus/Lecture/08_The binomial theorem.pdf"},"x",{cls:"m s",href:"./X.pdf"},"x"],
+tue:[{cls:"m s",href:"./Precalculus/Lecture/08_The binomial theorem.pdf"},"x","o","x"],
 sun:["o",{cls:"m l",href:"./Business/Lecture/09_Leader ship and Decision Making.pdf"},"x"],
 sat:["o","x","x"],
 },
@@ -48,8 +49,8 @@ wed:["o","o"],
 10:{
 wed:["o","o"],
 tue:["o","o","o","o"],
-sun:["o",{cls:"m l",href:"Business/Lecture/06_Organizing.pdf"},{cls:"m l",href:"X.pdf"}],
-sat:[{cls:"m l",href:"X.pdf"},{cls:"m l",href:"./Biochemistry/Lecture/07&08_Enzymes.pdf"},{cls:"m l",href:"X.pdf"}],
+sun:["o",{cls:"m l",href:"Business/Lecture/06_Organizing.pdf"},"o"],
+sat:["o",{cls:"m l",href:"./Biochemistry/Lecture/07&08_Enzymes.pdf"},"o"],
 },
 9:{
 wed:[{cls:"m l",href:"./Precalculus/Lecture/07_complexnumber.pdf"},"o"],
