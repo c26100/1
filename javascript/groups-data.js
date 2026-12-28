@@ -37,6 +37,7 @@ sat:["o","x","x"],
 },
 12:{
 wed:[{cls:"m l",href:"./Precalculus/Lecture/08_The binomial theorem.pdf"},"o"],
+tue:["o","o","o","o"],
 sun:["x","x","o"],
 sat:["o","o","o"],
 },
