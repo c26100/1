@@ -11,6 +11,8 @@ import { PersonalRecord, LeaderboardCache, queueScoreUpload } from '../features/
 import { loadLiveLeaderboard } from '../features/leaderboard-ui.js';
 import { hasProfanity, isCurrentUserBanned } from '../core/moderation.js';
 
+const WHATSAPP_NUMBER = '201556081322'; // 01556081322
+
 // ✅ نسخ نص للحافظة مع fallback
 async function copyTextToClipboard(text) {
     const clean = String(text || '');
@@ -37,101 +39,182 @@ async function copyTextToClipboard(text) {
     }
 }
 
-// ✅ مودال المجموعة المقفلة + زر نسخ HEX
-export function showLockedGroupModal(hex) {
+// ✅ مودال المجموعة المقفلة — تصميم احترافي + زر واتساب
+export function showLockedGroupModal(hex, groupLetter = '') {
     const cleanHex = String(hex || '').toUpperCase();
 
     const existing = document.getElementById('locked-group-modal');
     if (existing) existing.remove();
 
+    const waText = groupLetter
+        ? `مرحباً، عايز أفعّل مجموعة (${groupLetter}) على موقع CS26.\nHEX ID: ${cleanHex}`
+        : `مرحباً، عايز أفعّل مجموعتي على موقع CS26.\nHEX ID: ${cleanHex}`;
+
+    const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(waText)}`;
+
     const overlay = document.createElement('div');
     overlay.id = 'locked-group-modal';
     overlay.style.cssText = [
         'position:fixed', 'inset:0', 'z-index:999999',
-        'background:rgba(0,0,0,0.75)', 'display:flex',
-        'align-items:center', 'justify-content:center',
-        'padding:16px', 'direction:rtl',
+        'background:rgba(0,0,0,0.78)', 'backdrop-filter:blur(6px)',
+        '-webkit-backdrop-filter:blur(6px)',
+        'display:flex', 'align-items:center', 'justify-content:center',
+        'padding:18px', 'direction:rtl',
         "font-family:'Segoe UI',Tahoma,sans-serif"
     ].join(';');
 
     const box = document.createElement('div');
     box.style.cssText = [
-        'width:100%', 'max-width:420px', 'background:#222',
-        'border:2px solid #ffcc00', 'border-radius:16px',
-        'padding:20px', 'text-align:center', 'color:#fff',
-        'box-shadow:0 15px 50px rgba(0,0,0,0.8)'
+        'width:100%', 'max-width:400px',
+        'background:linear-gradient(165deg,#22252a 0%,#141518 100%)',
+        'border:1px solid rgba(255,204,0,0.35)',
+        'border-radius:22px', 'padding:26px 22px 20px',
+        'text-align:center', 'color:#fff',
+        'box-shadow:0 25px 70px rgba(0,0,0,0.85), inset 0 1px 0 rgba(255,255,255,0.06)',
+        'animation:lgmPop .22s cubic-bezier(.2,.9,.3,1.2)'
     ].join(';');
 
+    // Animation keyframes
+    if (!document.getElementById('lgm-style')) {
+        const st = document.createElement('style');
+        st.id = 'lgm-style';
+        st.textContent = `
+            @keyframes lgmPop {
+                from { opacity: 0; transform: scale(.92) translateY(8px); }
+                to   { opacity: 1; transform: scale(1) translateY(0); }
+            }
+            .lgm-wa-btn {
+                transition: transform .15s ease, box-shadow .2s ease, filter .2s ease;
+            }
+            .lgm-wa-btn:hover {
+                transform: translateY(-2px);
+                box-shadow: 0 10px 26px rgba(37,211,102,0.45) !important;
+                filter: brightness(1.05);
+            }
+            .lgm-wa-btn:active {
+                transform: scale(.98);
+            }
+            .lgm-hex-box {
+                cursor: pointer;
+                transition: border-color .2s ease, background .2s ease;
+            }
+            .lgm-hex-box:hover {
+                border-color: rgba(255,204,0,0.75);
+                background: #1a1a1a;
+            }
+            .lgm-close-btn {
+                transition: background .2s ease, color .2s ease;
+            }
+            .lgm-close-btn:hover {
+                background: rgba(255,255,255,0.1);
+                color: #fff;
+            }
+        `;
+        document.head.appendChild(st);
+    }
+
     box.innerHTML = `
-        <div style="font-size:22px;font-weight:bold;color:#ffcc00;margin-bottom:12px;">
-            🔒 هذه المجموعة مقفلة.
+        <div style="
+            width:64px;height:64px;margin:0 auto 14px;
+            border-radius:50%;
+            background:radial-gradient(circle at 30% 30%, rgba(255,204,0,0.25), rgba(255,204,0,0.05));
+            border:1px solid rgba(255,204,0,0.4);
+            display:flex;align-items:center;justify-content:center;
+            box-shadow:0 0 25px rgba(255,204,0,0.15);
+        ">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#ffcc00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="4" y="11" width="16" height="10" rx="2.5"></rect>
+                <path d="M8 11V7.5a4 4 0 0 1 8 0V11"></path>
+            </svg>
         </div>
-        <div style="font-size:14px;color:#ccc;margin-bottom:8px;">
-            رقمك (HEX ID):
+
+        <div style="font-size:19px;font-weight:800;color:#fff;margin-bottom:6px;">
+            المجموعة مقفلة 🔒
         </div>
-        <div id="locked-hex-value" style="
-            font-family:monospace;font-size:20px;font-weight:bold;
-            color:#ffcc00;background:#111;border:1px solid #444;
-            border-radius:10px;padding:10px 14px;margin-bottom:16px;
-            user-select:all;letter-spacing:1px;
-        ">${escapeHTML(cleanHex)}</div>
-        <div style="font-size:13px;color:#aaa;line-height:1.7;margin-bottom:18px;">
-            تواصل مع المسؤول لتفعيل رقمك والدخول لهذه المجموعة.
+        <div style="font-size:13px;color:#9aa0a6;line-height:1.6;margin-bottom:18px;">
+            ابعت رقم الـ HEX للمسؤول على واتساب لتفعيل المجموعة
         </div>
-        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
-            <button id="locked-copy-hex-btn" type="button" style="
-                flex:1;min-width:140px;padding:10px 16px;border-radius:10px;
-                border:1px solid #ffcc00;background:rgba(255,204,0,0.15);
-                color:#ffcc00;font-weight:bold;font-size:14px;cursor:pointer;
-            ">📋 نسخ الرقم</button>
-            <a id="locked-contact-btn"
-   href="https://wa.me/201556081322?text=HEX%3A%20${encodeURIComponent(cleanHex)}"
-   target="_blank" rel="noopener noreferrer"
-   style="...">
-   💬 واتساب المسؤول
-</a>
-            <button id="locked-close-btn" type="button" style="
-                flex:1;min-width:100px;padding:10px 16px;border-radius:10px;
-                border:1px solid #555;background:#333;
-                color:#fff;font-weight:bold;font-size:14px;cursor:pointer;
-            ">حسناً</button>
+
+        <div style="font-size:11.5px;color:#777;text-align:right;margin:0 4px 6px;">
+            رقمك (HEX ID) — اضغط عليه للنسخ
         </div>
+
+        <div id="locked-hex-box" class="lgm-hex-box" role="button" tabindex="0" style="
+            display:flex;align-items:center;justify-content:space-between;
+            background:#0f1012;border:1px solid rgba(255,255,255,0.12);
+            border-radius:14px;padding:13px 15px;margin-bottom:18px;
+            gap:10px;
+        ">
+            <span id="locked-hex-value" style="
+                font-family:'SF Mono',Consolas,monospace;
+                font-size:21px;font-weight:800;letter-spacing:1.5px;
+                color:#ffcc00;direction:ltr;user-select:all;flex:1;text-align:center;
+            ">${escapeHTML(cleanHex)}</span>
+
+            <span id="locked-copy-icon" style="
+                display:inline-flex;align-items:center;justify-content:center;
+                width:34px;height:34px;border-radius:9px;
+                background:rgba(255,255,255,0.06);
+                color:#aaa;flex-shrink:0;font-size:16px;
+            ">📋</span>
+        </div>
+
+        <a id="locked-wa-btn" class="lgm-wa-btn" href="${waUrl}" target="_blank" rel="noopener noreferrer" style="
+            display:flex;align-items:center;justify-content:center;gap:10px;
+            width:100%;box-sizing:border-box;
+            padding:14px 18px;border-radius:14px;
+            background:linear-gradient(135deg,#25D366 0%,#1ebe5d 100%);
+            color:#04260f;font-weight:800;font-size:15.5px;
+            text-decoration:none;
+            box-shadow:0 6px 20px rgba(37,211,102,0.35);
+            margin-bottom:10px;
+        ">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="#04260f" aria-hidden="true">
+                <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
+            </svg>
+            <span>تواصل وتفعيل عبر واتساب</span>
+        </a>
+
+        <button id="locked-close-btn" class="lgm-close-btn" type="button" style="
+            width:100%;padding:11px 16px;border-radius:12px;
+            border:1px solid rgba(255,255,255,0.1);
+            background:rgba(255,255,255,0.04);
+            color:#bbb;font-weight:600;font-size:13.5px;cursor:pointer;
+            font-family:inherit;
+        ">إغلاق</button>
     `;
 
     overlay.appendChild(box);
     document.body.appendChild(overlay);
 
-    const copyBtn = box.querySelector('#locked-copy-hex-btn');
+    const hexBox = box.querySelector('#locked-hex-box');
+    const copyIcon = box.querySelector('#locked-copy-icon');
     const closeBtn = box.querySelector('#locked-close-btn');
 
-    const close = () => {
-        overlay.remove();
-    };
+    const close = () => overlay.remove();
 
-    if (copyBtn) {
-        copyBtn.addEventListener('click', async () => {
-            if (copyBtn.disabled) return;
-            copyBtn.disabled = true;
+    if (hexBox) {
+        const doCopy = async () => {
             const ok = await copyTextToClipboard(cleanHex);
             if (ok) {
-                copyBtn.textContent = '✅ تم النسخ';
-                copyBtn.style.borderColor = '#2ecc71';
-                copyBtn.style.color = '#2ecc71';
-                copyBtn.style.background = 'rgba(46,204,113,0.15)';
+                copyIcon.textContent = '✅';
+                copyIcon.style.background = 'rgba(46,204,113,0.2)';
+                copyIcon.style.color = '#2ecc71';
                 setTimeout(() => {
-                    copyBtn.textContent = '📋 نسخ الرقم';
-                    copyBtn.style.borderColor = '#ffcc00';
-                    copyBtn.style.color = '#ffcc00';
-                    copyBtn.style.background = 'rgba(255,204,0,0.15)';
-                    copyBtn.disabled = false;
-                }, 1800);
+                    copyIcon.textContent = '📋';
+                    copyIcon.style.background = 'rgba(255,255,255,0.06)';
+                    copyIcon.style.color = '#aaa';
+                }, 1500);
             } else {
-                copyBtn.textContent = '⚠️ تعذر النسخ';
+                copyIcon.textContent = '⚠️';
                 setTimeout(() => {
-                    copyBtn.textContent = '📋 نسخ الرقم';
-                    copyBtn.disabled = false;
-                }, 1800);
+                    copyIcon.textContent = '📋';
+                }, 1500);
             }
+        };
+        hexBox.addEventListener('click', doCopy);
+        hexBox.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); doCopy(); }
         });
     }
 
@@ -201,7 +284,7 @@ export function setupGroupSelectionButtons() {
             const allowedList = rawList.filter(Boolean);
 
             if (allowedList.length > 0 && allowedList.indexOf(currentHex) === -1) {
-                showLockedGroupModal(currentHex);
+                showLockedGroupModal(currentHex, group);
                 return;
             }
 
@@ -224,7 +307,6 @@ export function setupGroupSelectionButtons() {
     });
 }
 
-// ✅ دالة مشتركة لفتح شاشة اللعبة (بتشتغل من زر الخريطة وزر شاشة اختيار المجموعة)
 async function openGameOnly(e) {
     if (e) e.stopPropagation();
     console.log('🎮 فتح اللعبة فقط بدون إعادة تحميل');
@@ -382,9 +464,6 @@ export function setupBackButtonInSVG(getCurrentFolder, setCurrentFolder, updateW
     }
 }
 
-// ============================================
-// ✅ زر فحص النت
-// ============================================
 let netButtonWired = false;
 
 const NET_STATES = {
@@ -436,9 +515,6 @@ export function setupNetCheckButton() {
     });
 }
 
-// ============================================
-// 🆕 Fixed controls hover
-// ============================================
 let fixedControlsHoverWired = false;
 
 export function setupFixedControlsHover() {
