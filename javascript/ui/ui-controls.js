@@ -47,9 +47,9 @@ export function showLockedGroupModal(hex, groupLetter = '') {
     if (existing) existing.remove();
 
     const waText = groupLetter
-        `(${groupLetter})${APP_TITLE}/${REPO_NAME}${cleanHex}`
-        `${APP_TITLE}/${REPO_NAME}_${cleanHex}`;
-
+    ? `(${groupLetter}) ${APP_TITLE}/${REPO_NAME}_${cleanHex}`
+    : `${APP_TITLE}/${REPO_NAME}_${cleanHex}`;
+  
     const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(waText)}`;
 
     const overlay = document.createElement('div');
