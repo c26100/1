@@ -75,21 +75,53 @@ export function ensurePdfJs() {
     return pdfJsPromise;
 }
 
-function abortCurrentLoading() {
-    if (!currentLoadingTask) return;
-    try { currentLoadingTask.destroy(); } catch (e) {}
-    currentLoadingTask = null;
+    
+// ── حجم الملف بشكل مقروء ──────────────────────────────
+function formatBytes(bytes) {
+    if (!bytes || bytes <= 0) return '0 MB';
+    const mb = bytes / (1024 * 1024);
+    if (mb >= 1) return mb.toFixed(2) + ' MB';
+    const kb = bytes / 1024;
+    if (kb >= 1) return Math.round(kb) + ' KB';
+    return bytes + ' B';
 }
 
-async function loadPdfDocument(url) {
-    const pdfjs = await ensurePdfJs();
-    const loadingTask = pdfjs.getDocument({
-        url, cMapUrl: PDFJS_CMAPS, cMapPacked: true,
-        disableRange: true, disableStream: true, disableAutoFetch: true
-    });
-    currentLoadingTask = loadingTask;
-    try { return await loadingTask.promise; }
-    finally { if (currentLoadingTask === loadingTask) currentLoadingTask = null; }
+// ── fetch مع تتبّع التقدّم ─────────────────────────────
+async function fetchWithProgress(url, onProgress, signal) {
+    const response = await fetch(url, { cache: 'no-store', signal });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+    const cl = response.headers.get('Content-Length');
+    const total = cl ? parseInt(cl, 10) : 0;
+
+    // fallback لو مفيش stream (متصفح قديم)
+    if (!response.body || !response.body.getReader) {
+        const blob = await response.blob();
+        if (onProgress) onProgress({ loaded: blob.size, total: blob.size, done: true });
+        return blob;
+    }
+
+    const reader = response.body.getReader();
+    const chunks = [];
+    let loaded = 0;
+    let lastEmit = 0;
+
+    while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value);
+        loaded += value.length;
+
+        const now = Date.now();
+        if (onProgress && (now - lastEmit > 80)) {   // throttle
+            lastEmit = now;
+            onProgress({ loaded, total, done: false });
+        }
+    }
+
+    const blob = new Blob(chunks);
+    if (onProgress) onProgress({ loaded: blob.size, total: total || blob.size, done: true });
+    return blob;
 }
 
 function loadImage(url) {
@@ -296,7 +328,17 @@ export async function showPDFPreview(item) {
                 if (loading) loading.textContent = NO_PREVIEW_TEXT;
                 return;
             }
-            pdf = await loadPdfDocument(url);
+            pdf = await loadPdfDocument(url, ({ loaded, total, done }) => {
+    if (!loading) return;
+    if (done) {
+        loading.textContent = `✅ اكتمل التحميل (${formatBytes(loaded)}) — جاري المعالجة...`;
+    } else if (total > 0) {
+        const pct = Math.round((loaded / total) * 100);
+        loading.textContent = `⏳ جاري التحميل... ${formatBytes(loaded)} / ${formatBytes(total)} (${pct}%)`;
+    } else {
+        loading.textContent = `⏳ جاري التحميل... ${formatBytes(loaded)}`;
+    }
+});
             if (!pdf) return;
             const page = await pdf.getPage(1);
             const viewport = page.getViewport({ scale: 2.0 });
@@ -424,7 +466,17 @@ export function showOpenOptions(item) {
                         if (loading) loading.textContent = NO_PREVIEW_TEXT;
                         return;
                     }
-                    pdf = await loadPdfDocument(url);
+                  pdf = await loadPdfDocument(url, ({ loaded, total, done }) => {
+    if (!loading) return;
+    if (done) {
+        loading.textContent = `✅ اكتمل التحميل (${formatBytes(loaded)}) — جاري المعالجة...`;
+    } else if (total > 0) {
+        const pct = Math.round((loaded / total) * 100);
+        loading.textContent = `⏳ جاري التحميل... ${formatBytes(loaded)} / ${formatBytes(total)} (${pct}%)`;
+    } else {
+        loading.textContent = `⏳ جاري التحميل... ${formatBytes(loaded)}`;
+    }
+});
                     if (!pdf) return;
                     const page = await pdf.getPage(1);
                     if (token !== methodToken) return;

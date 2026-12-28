@@ -169,6 +169,187 @@ export function startHover() {
     }, 250);
 }
 
+export function processRect(r) {
+    if (r.hasAttribute('data-processed')) return;
+
+    if (r.classList.contains('w')) r.setAttribute('width', '113.5');
+    if (r.classList.contains('hw')) r.setAttribute('width', '56.75');
+
+    let href = (r.getAttribute('data-href') || '').trim();
+    if (href && href !== '#' && !href.startsWith('http')) {
+        href = href.replace(/^(\.?\/)+/, '');
+        href = `${RAW_CONTENT_BASE}${href}`;
+        r.setAttribute('data-href', href);
+    }
+
+    // ── كشف الـ placeholder: إما x.pdf حرفي، أو href فاضي بـ class o/x ──
+    const cleanForCheck = href.split('#')[0].split('?')[0].replace(/^(\.?\/)+/, '');
+    const isLiteralX = /(^|\/)x\.pdf$/i.test(cleanForCheck);
+    const isEmptyHref = !href || href === '#';
+    const isPlaceholderClass = r.classList.contains('o') || r.classList.contains('x');
+    const isPlaceholder = isLiteralX || (isEmptyHref && isPlaceholderClass);
+
+    if (isPlaceholder) {
+        r.classList.add('is-placeholder-slot');
+        r.style.cursor = 'pointer';
+        // hover لطيف يوضّح إنه قابل للضغط
+        r.addEventListener('mouseenter', () => {
+            r.style.stroke = '#25D366';
+            r.style.strokeWidth = '3px';
+            r.style.filter = 'drop-shadow(0 0 8px rgba(37,211,102,0.6))';
+        });
+        r.addEventListener('mouseleave', () => {
+            r.style.stroke = '';
+            r.style.strokeWidth = '';
+            r.style.filter = '';
+        });
+    }
+
+    const dataFull = r.getAttribute('data-full-text');
+    const fileName = (href !== '#' && !isPlaceholder)
+        ? href.split('/').pop().split('#')[0].split('.').slice(0, -1).join('.')
+        : '';
+    const name = dataFull || fileName || '';
+
+    const w = parseFloat(r.getAttribute('width')) || r.getBBox().width;
+    const x = parseFloat(r.getAttribute('x')) || 0;
+    const y = parseFloat(r.getAttribute('y')) || 0;
+    const h = parseFloat(r.getAttribute('height')) || r.getBBox().height;
+
+    if (isLiteralX) {
+        // x.pdf الحرفي: زر واتساب مرسوم جوه المربع
+        renderPlaceholderWhatsAppVisual(r, x, y, w, h);
+    } else if (isPlaceholder) {
+        // o/x: خليه شفاف زي ما هو، بس قابل للضغط
+    } else if (name && name.trim() !== '') {
+        const fs = Math.max(8, Math.min(12, w * 0.11));
+        const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        txt.setAttribute('x', x + w / 2);
+        txt.setAttribute('y', y + 2);
+        txt.setAttribute('text-anchor', 'middle');
+        txt.setAttribute('class', 'rect-label');
+        txt.setAttribute('data-original-text', name);
+        txt.setAttribute('data-original-for', href);
+        txt.style.fontSize = fs + 'px';
+        txt.style.fill = 'white';
+        txt.style.pointerEvents = 'none';
+        txt.style.dominantBaseline = 'hanging';
+        r.parentNode.appendChild(txt);
+        const wrapInfo = wrapText(txt, w);
+
+        const bg = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        bg.setAttribute('x', x);
+        bg.setAttribute('y', y);
+        bg.setAttribute('width', w);
+        bg.setAttribute('height', (wrapInfo.height || 11) + 8);
+        bg.setAttribute('class', 'label-bg');
+        bg.setAttribute('data-original-for', href);
+        bg.style.fill = 'black';
+        bg.style.pointerEvents = 'none';
+        r.parentNode.insertBefore(bg, txt);
+
+        r.__label = txt;
+        r.__bg = bg;
+    }
+
+    r.addEventListener('mouseover', (e) => {
+        if (e.pointerType && e.pointerType !== 'mouse') return;
+        if (Date.now() - lastTouchAt < 500) return;
+        if (isPlaceholder) return;   // مفيش hover zoom على المكان
+        startHover.call(r);
+    });
+    r.addEventListener('mouseout', (e) => {
+        if (e.pointerType && e.pointerType !== 'mouse') return;
+        cleanupHover();
+    });
+
+    const openFile = () => {
+        const now = Date.now();
+        if (now - lastOpenAt < OPEN_DEBOUNCE_MS) return;
+
+        // ✅ المكان: شاشة الواتس (قبل أي early-return على href فاضي)
+        if (isPlaceholder) {
+            lastOpenAt = now;
+            import('../ui/pdf-viewer.js').then(m => {
+                if (typeof m.showUnknownFileModal === 'function') {
+                    m.showUnknownFileModal();
+                } else {
+                    smartOpen({ path: 'X.pdf' });
+                }
+            }).catch(() => {
+                smartOpen({ path: 'X.pdf' });
+            });
+            return;
+        }
+
+        if (!href || href === '#') return;
+        lastOpenAt = now;
+        smartOpen({ path: href.replace(RAW_CONTENT_BASE, '') });
+    };
+
+    r.onclick = openFile;
+
+    const scrollContainer = document.getElementById('scroll-container');
+    if (scrollContainer) {
+        let rectTouchStartX = 0, rectTouchStartY = 0, rectTouchMoved = false;
+        let rectTouchStartTime = 0, rectInitialScrollLeft = 0;
+        let holdTimer = null;
+
+        r.addEventListener('touchstart', function (e) {
+            if (e.touches.length > 1) {
+                rectTouchMoved = true;
+                rectTouchStartTime = 0;
+                clearTimeout(holdTimer);
+                return;
+            }
+            const t = e.touches[0];
+            rectTouchStartTime = Date.now();
+            rectInitialScrollLeft = scrollContainer.scrollLeft;
+            rectTouchStartX = t ? t.clientX : 0;
+            rectTouchStartY = t ? t.clientY : 0;
+            rectTouchMoved = false;
+
+            clearTimeout(holdTimer);
+            if (isPlaceholder) return;   // مفيش hover zoom على المكان
+            holdTimer = setTimeout(() => {
+                if (!rectTouchMoved && !document.body.classList.contains('disable-hover')) {
+                    startHover.call(r);
+                }
+            }, 300);
+        }, { passive: true });
+
+        r.addEventListener('touchmove', function (e) {
+            if (e.touches.length > 1) { rectTouchMoved = true; clearTimeout(holdTimer); return; }
+            const t = e.touches[0];
+            if (!t) return;
+            if (Math.abs(t.clientX - rectTouchStartX) > 8 || Math.abs(t.clientY - rectTouchStartY) > 8) {
+                rectTouchMoved = true;
+                clearTimeout(holdTimer);
+            }
+        }, { passive: true });
+
+        r.addEventListener('touchend', function (e) {
+            if (e.touches.length > 0) return;
+            clearTimeout(holdTimer);
+            if (!rectTouchMoved &&
+                Math.abs(scrollContainer.scrollLeft - rectInitialScrollLeft) < 10 &&
+                rectTouchStartTime && (Date.now() - rectTouchStartTime) < TAP_THRESHOLD_MS) {
+                openFile();
+            }
+            cleanupHover();
+            rectTouchStartTime = 0;
+        }, { passive: true });
+
+        r.addEventListener('touchcancel', function () {
+            clearTimeout(holdTimer);
+            rectTouchMoved = true;
+            cleanupHover();
+            rectTouchStartTime = 0;
+        }, { passive: true });
+    }
+
+    r.setAttribute('data-processed', 'true');
+}
 // ✅ رسم زر واتساب احترافي لخانات "o" / X.pdf
 function renderPlaceholderWhatsAppVisual(r, x, y, w, h) {
     const NS = 'http://www.w3.org/2000/svg';
@@ -222,165 +403,6 @@ function renderPlaceholderWhatsAppVisual(r, x, y, w, h) {
     r.parentNode.insertBefore(txt, btnRect.nextSibling);
 }
 
-export function processRect(r) {
-    if (r.hasAttribute('data-processed')) return;
-
-    if (r.classList.contains('w')) r.setAttribute('width', '113.5');
-    if (r.classList.contains('hw')) r.setAttribute('width', '56.75');
-
-    let href = (r.getAttribute('data-href') || '').trim();
-    if (href && href !== '#' && !href.startsWith('http')) {
-        href = href.replace(/^(\.?\/)+/, '');
-        href = `${RAW_CONTENT_BASE}${href}`;
-        r.setAttribute('data-href', href);
-    }
-
-    const cleanForCheck = href.split('#')[0].split('?')[0].replace(/^(\.?\/)+/, '');
-    const isPlaceholder = /(^|\/)x\.pdf$/i.test(cleanForCheck);
-    if (isPlaceholder) {
-        r.classList.add('is-placeholder-slot');
-    }
-
-    const dataFull = r.getAttribute('data-full-text');
-    const fileName = (href !== '#' && !isPlaceholder)
-        ? href.split('/').pop().split('#')[0].split('.').slice(0, -1).join('.')
-        : '';
-    const name = dataFull || fileName || '';
-
-    const w = parseFloat(r.getAttribute('width')) || r.getBBox().width;
-    const x = parseFloat(r.getAttribute('x')) || 0;
-    const y = parseFloat(r.getAttribute('y')) || 0;
-    const h = parseFloat(r.getAttribute('height')) || r.getBBox().height;
-
-    if (isPlaceholder) {
-        renderPlaceholderWhatsAppVisual(r, x, y, w, h);
-    } else if (name && name.trim() !== '') {
-        const fs = Math.max(8, Math.min(12, w * 0.11));
-        const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-        txt.setAttribute('x', x + w / 2);
-        txt.setAttribute('y', y + 2);
-        txt.setAttribute('text-anchor', 'middle');
-        txt.setAttribute('class', 'rect-label');
-        txt.setAttribute('data-original-text', name);
-        txt.setAttribute('data-original-for', href);
-        txt.style.fontSize = fs + 'px';
-        txt.style.fill = 'white';
-        txt.style.pointerEvents = 'none';
-        txt.style.dominantBaseline = 'hanging';
-        r.parentNode.appendChild(txt);
-        const wrapInfo = wrapText(txt, w);
-
-        const bg = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-        bg.setAttribute('x', x);
-        bg.setAttribute('y', y);
-        bg.setAttribute('width', w);
-        bg.setAttribute('height', (wrapInfo.height || 11) + 8);
-        bg.setAttribute('class', 'label-bg');
-        bg.setAttribute('data-original-for', href);
-        bg.style.fill = 'black';
-        bg.style.pointerEvents = 'none';
-        r.parentNode.insertBefore(bg, txt);
-
-        r.__label = txt;
-        r.__bg = bg;
-    }
-
-    r.addEventListener('mouseover', (e) => {
-        if (e.pointerType && e.pointerType !== 'mouse') return;
-        if (Date.now() - lastTouchAt < 500) return;
-        if (isPlaceholder) return;
-        startHover.call(r);
-    });
-    r.addEventListener('mouseout', (e) => {
-        if (e.pointerType && e.pointerType !== 'mouse') return;
-        cleanupHover();
-    });
-
-    const openFile = () => {
-        if (!href || href === '#') return;
-        const now = Date.now();
-        if (now - lastOpenAt < OPEN_DEBOUNCE_MS) return;
-        lastOpenAt = now;
-
-        if (isPlaceholder) {
-            // ✅ استيراد ديناميكي عشان لو pdf-viewer القديم في الكاش، svg-processor يفضل شغال
-            import('../ui/pdf-viewer.js').then(m => {
-                if (typeof m.showUnknownFileModal === 'function') {
-                    m.showUnknownFileModal();
-                } else {
-                    smartOpen({ path: 'X.pdf' });
-                }
-            }).catch(() => {
-                smartOpen({ path: 'X.pdf' });
-            });
-            return;
-        }
-        smartOpen({ path: href.replace(RAW_CONTENT_BASE, '') });
-    };
-
-    r.onclick = openFile;
-
-    const scrollContainer = document.getElementById('scroll-container');
-    if (scrollContainer) {
-        let rectTouchStartX = 0, rectTouchStartY = 0, rectTouchMoved = false;
-        let rectTouchStartTime = 0, rectInitialScrollLeft = 0;
-        let holdTimer = null;
-
-        r.addEventListener('touchstart', function (e) {
-            if (e.touches.length > 1) {
-                rectTouchMoved = true;
-                rectTouchStartTime = 0;
-                clearTimeout(holdTimer);
-                return;
-            }
-            const t = e.touches[0];
-            rectTouchStartTime = Date.now();
-            rectInitialScrollLeft = scrollContainer.scrollLeft;
-            rectTouchStartX = t ? t.clientX : 0;
-            rectTouchStartY = t ? t.clientY : 0;
-            rectTouchMoved = false;
-
-            clearTimeout(holdTimer);
-            if (isPlaceholder) return;
-            holdTimer = setTimeout(() => {
-                if (!rectTouchMoved && !document.body.classList.contains('disable-hover')) {
-                    startHover.call(r);
-                }
-            }, 300);
-        }, { passive: true });
-
-        r.addEventListener('touchmove', function (e) {
-            if (e.touches.length > 1) { rectTouchMoved = true; clearTimeout(holdTimer); return; }
-            const t = e.touches[0];
-            if (!t) return;
-            if (Math.abs(t.clientX - rectTouchStartX) > 8 || Math.abs(t.clientY - rectTouchStartY) > 8) {
-                rectTouchMoved = true;
-                clearTimeout(holdTimer);
-            }
-        }, { passive: true });
-
-        r.addEventListener('touchend', function (e) {
-            if (e.touches.length > 0) return;
-            clearTimeout(holdTimer);
-            if (!rectTouchMoved &&
-                Math.abs(scrollContainer.scrollLeft - rectInitialScrollLeft) < 10 &&
-                rectTouchStartTime && (Date.now() - rectTouchStartTime) < TAP_THRESHOLD_MS) {
-                openFile();
-            }
-            cleanupHover();
-            rectTouchStartTime = 0;
-        }, { passive: true });
-
-        r.addEventListener('touchcancel', function () {
-            clearTimeout(holdTimer);
-            rectTouchMoved = true;
-            cleanupHover();
-            rectTouchStartTime = 0;
-        }, { passive: true });
-    }
-
-    r.setAttribute('data-processed', 'true');
-}
 
 export function scan() {
     const mainSvg = document.getElementById('main-svg');
