@@ -110,6 +110,7 @@ const NO_PREVIEW_TEXT = '📎 لا توجد معاينة لهذا النوع م�
 let previewToken = 0;
 let methodToken = 0;
 
+// ✅ مودال احترافي للملفات غير المحددة (المستطيلات من نوع "o" / X.pdf)
 export function showUnknownFileModal() {
     const existing = document.getElementById('unknown-file-modal');
     if (existing) existing.remove();
