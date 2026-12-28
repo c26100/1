@@ -233,7 +233,7 @@ export async function pushCloudScore(name, score, deviceId) {
     try { staticHex = normalizeStaticHex(localStorage.getItem('static_hex_id') || ''); } catch (e) {}
 
     // ✅ لو الاسم فاضي — استخدم staticHex كـ name (عشان RTDB validate اللي بيطلب name.length >= 1)
-    const effectiveName = cleanName || staticHex;
+    const effectiveName = cleanName || '';
 
     try {
         const url = `${normalizeBaseUrl()}/${SCORE_KEY}/${encodeURIComponent(cleanDevice)}.json`;
