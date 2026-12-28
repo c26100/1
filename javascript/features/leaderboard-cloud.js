@@ -1,7 +1,7 @@
 // ============================================
 // leaderboard-cloud.js - Cloud Leaderboard (Firebase RTDB REST)
 // ============================================
-import { LEADERBOARD_DB_URL } from '../core/config.js';
+import { LEADERBOARD_DB_URL, firebaseConfig, RECAPTCHA_SITE_KEY } from '../core/config.js';
 import { normalizeArabic } from '../core/utils.js';
 import { filterLeaderboard } from '../core/moderation.js';
 
@@ -21,9 +21,51 @@ function normalizeBaseUrl() {
     return LEADERBOARD_DB_URL.replace(/\/+$/, '');
 }
 
+// ── App Check ─────────────────────────────────────────
+const SDK_BASE = 'https://www.gstatic.com/firebasejs/12.4.0';
+const TOKEN_TIMEOUT_MS = 8000;
+let appCheckPromise = null;
+
+function loadAppCheck() {
+    if (!appCheckPromise) {
+        appCheckPromise = Promise.all([
+            import(`${SDK_BASE}/firebase-app.js`),
+            import(`${SDK_BASE}/firebase-app-check.js`)
+        ]).then(([appSdk, ac]) => {
+            const app = appSdk.initializeApp(firebaseConfig, 'leaderboard');
+            const instance = ac.initializeAppCheck(app, {
+                provider: new ac.ReCaptchaEnterpriseProvider(RECAPTCHA_SITE_KEY),
+                isTokenAutoRefreshEnabled: false
+            });
+            return () => ac.getToken(instance);
+        }).catch(e => {
+            appCheckPromise = null;
+            throw e;
+        });
+    }
+    return appCheckPromise;
+}
+
+async function getAppCheckToken() {
+    if (!RECAPTCHA_SITE_KEY) return '';
+    const token = loadAppCheck()
+        .then(getToken => getToken())
+        .then(r => r.token)
+        .catch(e => {
+            console.warn('⚠️ App Check فشل:', e && e.message);
+            return '';
+        });
+    const timeout = new Promise(resolve => setTimeout(resolve, TOKEN_TIMEOUT_MS, ''));
+    return Promise.race([token, timeout]);
+}
+
 async function fetchJson(url, opts) {
     let controller = null;
     let timer = null;
+
+    // التوكن قبل بدء مهلة الطلب. ac هو باراميتر App Check في RTDB
+    const token = await getAppCheckToken();
+    const target = token ? `${url}?ac=${encodeURIComponent(token)}` : url;
 
     try {
         if (typeof AbortController !== 'undefined') {
@@ -36,7 +78,7 @@ async function fetchJson(url, opts) {
         const finalOpts = Object.assign({}, opts || {});
         if (controller) finalOpts.signal = controller.signal;
 
-        const res = await fetch(url, finalOpts);
+        const res = await fetch(target, finalOpts);
         const responseText = await res.text();
 
         if (!res.ok) {
