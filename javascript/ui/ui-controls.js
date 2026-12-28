@@ -129,7 +129,7 @@ export function showLockedGroupModal(hex, groupLetter = '') {
         </div>
 
         <div style="font-size:19px;font-weight:800;color:#fff;margin-bottom:6px;">
-            المجموعة مقفلة 🔒
+            المجموعة ${groupLetter} مقفلة 🔒
         </div>
         <div style="font-size:13px;color:#9aa0a6;line-height:1.6;margin-bottom:18px;">
             ابعت رقم الـ HEX للمسؤول على واتساب لتفعيل المجموعة
