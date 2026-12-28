@@ -47,8 +47,8 @@ export function showLockedGroupModal(hex, groupLetter = '') {
     if (existing) existing.remove();
 
     const waText = groupLetter
-        ? `مرحباً، عايز أفعّل مجموعة (${groupLetter}) على موقع ${APP_TITLE}/${REPO_NAME}.\nHEX ID: ${cleanHex}`
-        : `مرحباً، عايز أفعّل مجموعتي على موقع ${APP_TITLE}/${REPO_NAME}.\nHEX ID: ${cleanHex}`;
+        `(${groupLetter})${APP_TITLE}/${REPO_NAME}${cleanHex}`
+        `${APP_TITLE}/${REPO_NAME}_${cleanHex}`;
 
     const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(waText)}`;
 
