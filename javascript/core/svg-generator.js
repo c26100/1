@@ -14,7 +14,8 @@ function isPlaceholder(href) {
 
 function getAttrs(item) {
   if (item == null) return { cls: DEFAULT_SLOT_CLASS, href: '' };
-  {
+
+  if (typeof item === 'string' || typeof item === 'number') {
     if (item === 'x' || item === 'X') {
       return { cls: 'x', href: '' };
     }
