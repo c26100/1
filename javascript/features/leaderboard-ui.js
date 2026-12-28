@@ -47,7 +47,7 @@ function formatPlayerLabel(e) {
     if (safeName && safeHex) {
         return `${safeName}`;
     }
-    return 'Null';
+    return '';
 }
 export function renderLeaderboard(listEl, top5, currentDeviceId) {
     if (!listEl) return;
