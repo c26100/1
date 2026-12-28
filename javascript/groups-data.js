@@ -21,120 +21,120 @@ maps: [
 {number: 2,image: 'image/F/02.webp',weeks: rng(12, 15),template: F_MAP2_TEMPLATE}
 ],
 15:{
-sat:["","","x"],
+sat:["o","o","x"],
 sun:["x"],
 tue:["x","x"],
 },14:{
 wed:["x",{cls:"m l",href:"./Computing/Lecture/12_Function.pdf"}],
-tue:["x","x","",""],
+tue:["x","x","o","o"],
 sun:["x","x","x"],
-sat:["","x",{cls:"m l",href:"./Biochemistry/Lecture/12_Genetic code.pdf"}],
+sat:["o","x",{cls:"m l",href:"./Biochemistry/Lecture/12_Genetic code.pdf"}],
 },13:{
 tue:[{cls:"m s",href:"./Precalculus/Lecture/08_The binomial theorem.pdf"},"x",{cls:"m s",href:"./X.pdf"},"x"],
-sun:["",{cls:"m l",href:"./Business/Lecture/09_Leader ship and Decision Making.pdf"},"x"],
-sat:["","x","x"],
+sun:["o",{cls:"m l",href:"./Business/Lecture/09_Leader ship and Decision Making.pdf"},"x"],
+sat:["o","x","x"],
 },
 12:{
-wed:[{cls:"m l",href:"./Precalculus/Lecture/08_The binomial theorem.pdf"},""],
-sun:["x","x",""],
-sat:["","",""],
+wed:[{cls:"m l",href:"./Precalculus/Lecture/08_The binomial theorem.pdf"},"o"],
+sun:["x","x","o"],
+sat:["o","o","o"],
 },
 11:{
-sat:["","",""],
-sun:["","",""],
-tue:["","","",""],
-wed:["",""],
+sat:["o","o","o"],
+sun:["o","o","o"],
+tue:["o","o","o","o"],
+wed:["o","o"],
 },
 10:{
-wed:["",""],
-tue:["","","",""],
-sun:["",{cls:"m l",href:"Business/Lecture/06_Organizing.pdf"},{cls:"m l",href:"X.pdf"}],
+wed:["o","o"],
+tue:["o","o","o","o"],
+sun:["o",{cls:"m l",href:"Business/Lecture/06_Organizing.pdf"},{cls:"m l",href:"X.pdf"}],
 sat:[{cls:"m l",href:"X.pdf"},{cls:"m l",href:"./Biochemistry/Lecture/07&08_Enzymes.pdf"},{cls:"m l",href:"X.pdf"}],
 },
 9:{
-wed:[{cls:"m l",href:"./Precalculus/Lecture/07_complexnumber.pdf"},""],
-tue:["","","",""],
-sun:["",{cls:"m l",href:"./IS/Lecture/E.-commerce.pdf"},""],
-sat:["",{cls:"m l",href:"./Biochemistry/Lecture/06_Proteins.pdf"},{cls:"m s",href:"./Biochemistry/Section/Carbohydrates.pdf"}],
+wed:[{cls:"m l",href:"./Precalculus/Lecture/07_complexnumber.pdf"},"o"],
+tue:["o","o","o","o"],
+sun:["o",{cls:"m l",href:"./IS/Lecture/E.-commerce.pdf"},"o"],
+sat:["o",{cls:"m l",href:"./Biochemistry/Lecture/06_Proteins.pdf"},{cls:"m s",href:"./Biochemistry/Section/Carbohydrates.pdf"}],
 },
 8:{
 wed:[{cls:"m l",href:"./Precalculus/Lecture/06_Matrix.pdf"},{cls:"m l",href:"./Computing/Lecture/c_overview-am.pdf"}],
-tue:["","","","x"],
-sun:["","",""],
-sat:["",{cls:"m l",href:"./Biochemistry/Lecture/05_A-Transport.pdf"},""],
+tue:["o","o","o","x"],
+sun:["o","o","o"],
+sat:["o",{cls:"m l",href:"./Biochemistry/Lecture/05_A-Transport.pdf"},"o"],
 },
 7:{
-sat:["","x","x"],
+sat:["o","x","x"],
 sun:["x","x","x"],
 tue:["x","x","x","x"],
 wed:["x",{cls:"m l",href:"./Computing/Lecture/ProblemSolving.pdf"}],
 },
 6:{
-sat:["","",""],
-sun:["","",""],
-tue:["","","",""],
-wed:[{cls:"m l",href:"./Precalculus/Lecture/05_Drivatives.pdf"},""],
+sat:["o","o","o"],
+sun:["o","o","o"],
+tue:["o","o","o","o"],
+wed:[{cls:"m l",href:"./Precalculus/Lecture/05_Drivatives.pdf"},"o"],
 },
 5:{
-sat:["","",""],
-sun:["",{cls:"m l",href:"./Business/Lecture/04_Globl Context.pdf"},""],
-tue:["","","",""],
-wed:[{cls:"m l",href:"./Precalculus/Lecture/04_Exponential.pdf"},""],
+sat:["o","o","o"],
+sun:["o",{cls:"m l",href:"./Business/Lecture/04_Globl Context.pdf"},"o"],
+tue:["o","o","o","o"],
+wed:[{cls:"m l",href:"./Precalculus/Lecture/04_Exponential.pdf"},"o"],
 },
 4:{
-sat:["","",""],
-sun:["",{cls:"m l",href:"./Business/Lecture/03_Ownership.pdf"},""],
-tue:["","","",""],
-wed:[{cls:"m l",href:"./Precalculus/Lecture/03_Differentiation.pdf"},""],
+sat:["o","o","o"],
+sun:["o",{cls:"m l",href:"./Business/Lecture/03_Ownership.pdf"},"o"],
+tue:["o","o","o","o"],
+wed:[{cls:"m l",href:"./Precalculus/Lecture/03_Differentiation.pdf"},"o"],
 },
 3:{
-sat:["",{cls:"m l",href:"./Biochemistry/Lecture/02_Basics.pdf"},""],
-sun:["",{cls:"m l",href:"./Business/Lecture/02_Ethics.pdf"},""],
-tue:["","","",""],
-wed:[{cls:"m l",href:"./Precalculus/Lecture/02_differentiation.pdf"},""],
+sat:["o",{cls:"m l",href:"./Biochemistry/Lecture/02_Basics.pdf"},"o"],
+sun:["o",{cls:"m l",href:"./Business/Lecture/02_Ethics.pdf"},"o"],
+tue:["o","o","o","o"],
+wed:[{cls:"m l",href:"./Precalculus/Lecture/02_differentiation.pdf"},"o"],
 },
 2:{
-sat:["",{cls:"m l",href:"./Biochemistry/Lecture/01_Introduction.pdf"},""],
-sun:["",{cls:"m l",href:"./Business/Lecture/01_Fundamentals.pdf"},""],
-tue:["","","",""],
-wed:[{cls:"m l",href:"./Precalculus/Lecture/01_Limits.pdf"},""],
+sat:["o",{cls:"m l",href:"./Biochemistry/Lecture/01_Introduction.pdf"},"o"],
+sun:["o",{cls:"m l",href:"./Business/Lecture/01_Fundamentals.pdf"},"o"],
+tue:["o","o","o","o"],
+wed:[{cls:"m l",href:"./Precalculus/Lecture/01_Limits.pdf"},"o"],
 },
 1:{
 sat:[
 [{cls:"m l",href:"./Precalculus/Lecture/Matrix.pdf"},{cls:"m q",href:"./Precalculus/Lecture/Quiz1.pdf"},{cls:"m a",href:"./Precalculus/Lecture/Recap.pdf"}],
-"",""],
-sun:["","",""],
-tue:["","","",""],
-wed:["",""],
+"o","o"],
+sun:["o","o","o"],
+tue:["o","o","o","o"],
+wed:["o","o"],
 },
 },
 
 A: {
 maps: [{ number: 1, image: 'image/A/01.webp', weeks: rng(1, 99), template: MINIMAL_TEMPLATE }],
-15: { sat: [""] }
+15: { sat: ["o"] }
 },
 B: {
 maps: [{ number: 1, image: 'image/B/01.webp', weeks: rng(1, 99), template: MINIMAL_TEMPLATE }],
-15: { sat: [""] }
+15: { sat: ["o"] }
 },
 C: {
 maps: [{ number: 1, image: 'image/B/01.webp', weeks: rng(1, 99), template: MINIMAL_TEMPLATE }],
-15: { sat: [""] }
+15: { sat: ["o"] }
 },
 D: {
 maps: [{ number: 1, image: 'image/B/01.webp', weeks: rng(1, 99), template: MINIMAL_TEMPLATE }],
-15: { sat: [""] }
+15: { sat: ["o"] }
 },
 E: {
 maps: [{ number: 1, image: 'image/C/01.webp', weeks: rng(1, 99), template: MINIMAL_TEMPLATE }],
-15: { sat: [""] }
+15: { sat: ["o"] }
 },
 G: {
 maps: [{ number: 1, image: 'image/G/01.webp', weeks: rng(1, 99), template: MINIMAL_TEMPLATE }],
-15: { sat: [""] }
+15: { sat: ["o"] }
 },
 H: {
 maps: [{ number: 1, image: 'image/H/01.webp', weeks: rng(1, 99), template: MINIMAL_TEMPLATE }],
-15: { sat: [""] }
+15: { sat: ["o"] }
 },
 };
