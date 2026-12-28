@@ -3,7 +3,7 @@
 // ============================================
 export const FOLDER_GROUP_MAP = {
     'Old Exam': { allow: ['F'] },
-  //   'Old Exam': { deny: ['F'] },
+    'English 0': { deny: ['F'] },
     'Biochemistry/Old mid': ['F'],
 };
 export const REPO_NAME = "1";
