@@ -2,7 +2,7 @@
 // ui-controls.js - أزرار التحكم والتفاعل
 // ============================================
 
-import { NAV_STATE } from '../core/config.js';
+import { APP_TITLE, REPO_NAME, NAV_STATE } from '../core/config.js';
 import { clearAppCaches, getStaticHexId, escapeHTML, getDeviceId } from '../core/utils.js';
 import { goToWood, pushNavigationState, goToMapEnd } from '../core/navigation.js';
 import { GROUP_ACCESS } from '../groups-data.js';
@@ -48,7 +48,7 @@ export function showLockedGroupModal(hex, groupLetter = '') {
 
     const waText = groupLetter
         ? `مرحباً، عايز أفعّل مجموعة (${groupLetter}) على موقع CS26.\nHEX ID: ${cleanHex}`
-        : `مرحباً، عايز أفعّل مجموعتي على موقع CS26.\nHEX ID: ${cleanHex}`;
+        : `مرحباً، عايز أفعّل مجموعتي على موقع ${APP_TITLE}/${REPO_NAME}.\nHEX ID: ${cleanHex}`;
 
     const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(waText)}`;
 
