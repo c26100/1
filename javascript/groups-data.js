@@ -13,7 +13,7 @@ H:["EF8B0393"],
 const rng = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 const F_MAP1_TEMPLATE = {sat: { transform:"translate(0,277)", slots:[{x:827,y:0,w:125,h:415},{x:680,y:0,w:145,h:415},{x:535,y:0,w:145,h:415}]},sun: { transform:"translate(0,695)", slots:[{x:408,y:0,w:126,h:585.5},{x:148,y:0,w:258,h:585.5},{x:0,y:0,w:147,h:585.5}]},tue: { transform:"translate(0,1352)", slots:[{x:827,y:0,w:125,h:471},{x:534,y:0,w:145,h:471},{x:409,y:0,w:125,h:471},{x:148,y:0,w:254,h:471}]},wed: { transform:"translate(0,1828)", slots:[{x:829,y:0,w:123,h:417},{x:680,y:0,w:149,h:417}]}};
 const F_MAP2_TEMPLATE = {sat: { transform:"translate(0,277)", slots:[{x:827,y:0,w:125,h:415},{x:680,y:0,w:145,h:415},{x:535,y:0,w:145,h:415}]},sun: { transform:"translate(0,695)", slots:[{x:408,y:0,w:126,h:585.5},{x:148,y:0,w:258,h:585.5},{x:0,y:0,w:147,h:585.5}]},tue: { transform:"translate(0,1352)", slots:[{x:680,y:0,w:149,h:471},{x:534,y:0,w:145,h:471},{x:409,y:0,w:125,h:471},{x:148,y:0,w:254,h:471}]},wed: { transform:"translate(0,1828)", slots:[{x:829,y:0,w:123,h:417},{x:680,y:0,w:149,h:417}]}};
-const MINIMAL_TEMPLATE = {sat: { transform:"translate(0,1024)", slots:[{x:1023,y:2453,w:1,h:1}] }};
+const MINIMAL_TEMPLATE = {sat: { transform:"translate(0,1024)", slots:[{x:0,y:0,w:1024,h:2454}] }};
 export const GROUP_DATA = {
 F: {
 maps: [
