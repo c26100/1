@@ -29,7 +29,7 @@ tue:["x","x","o","o"],
 wed:["x",{cls:"m l",href:"./Computing/Lecture/12_Function.pdf"}],
 tue:["x","x","o","o"],
 sun:["x","x","x"],
-sat:["o","x",{cls:"m l",href:"./Biochemistry/Lecture/12_Genetic code.pdf"}],
+sat:["o","x",{cls:"m l",href:"Biochemistry/Lecture/12_Genetic code.pdf"}],
 },13:{
 tue:[{cls:"m s",href:"./Precalculus/Lecture/08_The binomial theorem.pdf"},"x","o","x"],
 sun:["o",{cls:"m l",href:"./Business/Lecture/09_Leader ship and Decision Making.pdf"},"x"],
