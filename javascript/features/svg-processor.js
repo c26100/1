@@ -5,7 +5,7 @@
 import { RAW_CONTENT_BASE, TAP_THRESHOLD_MS } from '../core/config.js';
 import { getCumulativeTranslate, getGroupImage, wrapText } from '../core/utils.js';
 import { setSvgHref } from '../core/compat.js';
-import { smartOpen } from '../ui/pdf-viewer.js';
+import { smartOpen, showUnknownFileModal } from '../ui/pdf-viewer.js';
 
 let lastOpenAt = 0;
 const OPEN_DEBOUNCE_MS = 700;
@@ -42,6 +42,7 @@ export function cleanupHover() {
 
 export function startHover() {
     if (this.classList.contains('list-item')) return;
+    if (this.classList.contains('is-placeholder-slot')) return;
     if (document.body.classList.contains('disable-hover')) return;
 
     const mainSvg = document.getElementById('main-svg');
@@ -181,8 +182,16 @@ export function processRect(r) {
         r.setAttribute('data-href', href);
     }
 
+    const cleanForCheck = href.split('#')[0].split('?')[0].replace(/^(\.?\/)+/, '');
+    const isPlaceholder = /(^|\/)x\.pdf$/i.test(cleanForCheck);
+    if (isPlaceholder) {
+        r.classList.add('is-placeholder-slot');
+    }
+
     const dataFull = r.getAttribute('data-full-text');
-    const fileName = href !== '#' ? href.split('/').pop().split('#')[0].split('.').slice(0, -1).join('.') : '';
+    const fileName = (href !== '#' && !isPlaceholder)
+        ? href.split('/').pop().split('#')[0].split('.').slice(0, -1).join('.')
+        : '';
     const name = dataFull || fileName || '';
 
     const w = parseFloat(r.getAttribute('width')) || r.getBBox().width;
@@ -223,6 +232,7 @@ export function processRect(r) {
     r.addEventListener('mouseover', (e) => {
         if (e.pointerType && e.pointerType !== 'mouse') return;
         if (Date.now() - lastTouchAt < 500) return;
+        if (isPlaceholder) return;
         startHover.call(r);
     });
     r.addEventListener('mouseout', (e) => {
@@ -235,6 +245,11 @@ export function processRect(r) {
         const now = Date.now();
         if (now - lastOpenAt < OPEN_DEBOUNCE_MS) return;
         lastOpenAt = now;
+
+        if (isPlaceholder) {
+            showUnknownFileModal();
+            return;
+        }
         smartOpen({ path: href.replace(RAW_CONTENT_BASE, '') });
     };
 
@@ -261,6 +276,7 @@ export function processRect(r) {
             rectTouchMoved = false;
 
             clearTimeout(holdTimer);
+            if (isPlaceholder) return;
             holdTimer = setTimeout(() => {
                 if (!rectTouchMoved && !document.body.classList.contains('disable-hover')) {
                     startHover.call(r);

@@ -20,7 +20,14 @@ const PDFJS_LOAD_TIMEOUT_MS = 8000;
 let pdfJsPromise = null;
 let currentLoadingTask = null;
 
+const WHATSAPP_NUMBER = '201556081322';
+
 const isBrowserImage = (path) => /\.(png|jpe?g|webp|gif)$/i.test(path);
+const isPdfPath = (path) => /\.pdf(?:[?#].*)?$/i.test(String(path || '').trim());
+const isPlaceholderPdfPath = (path) => {
+    const clean = String(path || '').split('#')[0].split('?')[0].replace(/\\/g, '/').replace(/^(\.?\/)+/, '').trim();
+    return /(^|\/)x\.pdf$/i.test(clean);
+};
 
 function loadScriptWithTimeout(src, timeoutMs) {
     return new Promise((resolve, reject) => {
@@ -98,14 +105,142 @@ function loadImage(url) {
 const previewErrorMessage = (error) =>
     error && error.name === 'MissingPDFException' ? '❌ الملف غير موجود' : '❌ فشل التحميل';
 
-const isPdfPath = (path) => /\.pdf(?:[?#].*)?$/i.test(String(path || '').trim());
 const NO_PREVIEW_TEXT = '📎 لا توجد معاينة لهذا النوع من الملفات';
 
 let previewToken = 0;
 let methodToken = 0;
 
+// ✅ مودال احترافي للملفات غير المحددة (المستطيلات من نوع "o" / X.pdf)
+export function showUnknownFileModal() {
+    const existing = document.getElementById('unknown-file-modal');
+    if (existing) existing.remove();
+
+    const waText = 'مرحباً، بخصوص ملف غير محدد في خريطة CS26:\nمعرفش أنهي ملف أشرح في اليوم ده لو أنت تعرف أبعثلي علي الواتس.';
+    const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(waText)}`;
+
+    const overlay = document.createElement('div');
+    overlay.id = 'unknown-file-modal';
+    overlay.style.cssText = [
+        'position:fixed', 'inset:0', 'z-index:999999',
+        'background:rgba(0,0,0,0.78)', 'backdrop-filter:blur(6px)',
+        '-webkit-backdrop-filter:blur(6px)',
+        'display:flex', 'align-items:center', 'justify-content:center',
+        'padding:18px', 'direction:rtl',
+        "font-family:'Segoe UI',Tahoma,sans-serif"
+    ].join(';');
+
+    const box = document.createElement('div');
+    box.style.cssText = [
+        'width:100%', 'max-width:400px',
+        'background:linear-gradient(165deg,#22252a 0%,#141518 100%)',
+        'border:1px solid rgba(255,204,0,0.35)',
+        'border-radius:22px', 'padding:26px 22px 20px',
+        'text-align:center', 'color:#fff',
+        'box-shadow:0 25px 70px rgba(0,0,0,0.85), inset 0 1px 0 rgba(255,255,255,0.06)',
+        'animation:ufmPop .22s cubic-bezier(.2,.9,.3,1.2)'
+    ].join(';');
+
+    if (!document.getElementById('ufm-style')) {
+        const st = document.createElement('style');
+        st.id = 'ufm-style';
+        st.textContent = `
+            @keyframes ufmPop {
+                from { opacity: 0; transform: scale(.92) translateY(8px); }
+                to   { opacity: 1; transform: scale(1) translateY(0); }
+            }
+            .ufm-wa-btn {
+                transition: transform .15s ease, box-shadow .2s ease, filter .2s ease;
+            }
+            .ufm-wa-btn:hover {
+                transform: translateY(-2px);
+                box-shadow: 0 10px 26px rgba(37,211,102,0.45) !important;
+                filter: brightness(1.05);
+            }
+            .ufm-wa-btn:active {
+                transform: scale(.98);
+            }
+            .ufm-close-btn {
+                transition: background .2s ease, color .2s ease;
+            }
+            .ufm-close-btn:hover {
+                background: rgba(255,255,255,0.1);
+                color: #fff;
+            }
+        `;
+        document.head.appendChild(st);
+    }
+
+    box.innerHTML = `
+        <div style="
+            width:64px;height:64px;margin:0 auto 14px;
+            border-radius:50%;
+            background:radial-gradient(circle at 30% 30%, rgba(255,204,0,0.25), rgba(255,204,0,0.05));
+            border:1px solid rgba(255,204,0,0.4);
+            display:flex;align-items:center;justify-content:center;
+            box-shadow:0 0 25px rgba(255,204,0,0.15);
+        ">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#ffcc00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="12" y1="18" x2="12" y2="12"></line>
+                <line x1="9" y1="15" x2="15" y2="15"></line>
+            </svg>
+        </div>
+
+        <div style="font-size:19px;font-weight:800;color:#fff;margin-bottom:8px;">
+            الملف ده لسه مش محدد 📄
+        </div>
+        <div style="font-size:13.5px;color:#9aa0a6;line-height:1.7;margin-bottom:20px;">
+            معرفش أنهي ملف أشرح في اليوم ده.<br>
+            لو أنت تعرف الملف أو المحاضرة، ابعتلي على الواتس عشان أضيفه.
+        </div>
+
+        <a id="ufm-wa-btn" class="ufm-wa-btn" href="${waUrl}" target="_blank" rel="noopener noreferrer" style="
+            display:flex;align-items:center;justify-content:center;gap:10px;
+            width:100%;box-sizing:border-box;
+            padding:14px 18px;border-radius:14px;
+            background:linear-gradient(135deg,#25D366 0%,#1ebe5d 100%);
+            color:#04260f;font-weight:800;font-size:15.5px;
+            text-decoration:none;
+            box-shadow:0 6px 20px rgba(37,211,102,0.35);
+            margin-bottom:10px;
+        ">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="#04260f" aria-hidden="true">
+                <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
+            </svg>
+            <span>ابعتلي على واتساب</span>
+        </a>
+
+        <button id="ufm-close-btn" class="ufm-close-btn" type="button" style="
+            width:100%;padding:11px 16px;border-radius:12px;
+            border:1px solid rgba(255,255,255,0.1);
+            background:rgba(255,255,255,0.04);
+            color:#bbb;font-weight:600;font-size:13.5px;cursor:pointer;
+            font-family:inherit;
+        ">إغلاق</button>
+    `;
+
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+
+    const closeBtn = box.querySelector('#ufm-close-btn');
+    const close = () => overlay.remove();
+
+    if (closeBtn) closeBtn.addEventListener('click', close);
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+
+    const onKey = (e) => {
+        if (e.key === 'Escape') {
+            document.removeEventListener('keydown', onKey);
+            close();
+        }
+    };
+    document.addEventListener('keydown', onKey);
+}
+
 export async function showPDFPreview(item) {
     if (!item || !item.path) return;
+    if (isPlaceholderPdfPath(item.path)) { showUnknownFileModal(); return; }
     if (isNativeApp()) { openOnDevice(item); return; }
 
     resetBrowserZoom();
@@ -225,6 +360,9 @@ export function closePDFPreview() {
 }
 
 export function showOpenOptions(item) {
+    if (!item || !item.path) return;
+    if (isPlaceholderPdfPath(item.path)) { showUnknownFileModal(); return; }
+
     resetBrowserZoom();
     resetSvgZoom();
 
@@ -323,6 +461,7 @@ export function closeOpenOptions() {
 
 export function openWithDrive(item) {
     if (!item) return;
+    if (isPlaceholderPdfPath(item.path)) { showUnknownFileModal(); return; }
     resetBrowserZoom(); resetSvgZoom();
     const url = rawFileUrl(item.path);
     const driveUrl = `https://drive.google.com/viewerng/viewer?embedded=true&url=${encodeURIComponent(url)}`;
@@ -333,6 +472,7 @@ export function openWithDrive(item) {
 
 export function openWithBrowser(item) {
     if (!item) return;
+    if (isPlaceholderPdfPath(item.path)) { showUnknownFileModal(); return; }
     resetBrowserZoom(); resetSvgZoom();
     const url = rawFileUrl(item.path);
     const a = document.createElement('a');
@@ -355,6 +495,7 @@ function showToast(text, ms = 3000) {
 let deviceOpenBusy = false;
 export async function openOnDevice(item) {
     if (!item || !item.path || deviceOpenBusy) return;
+    if (isPlaceholderPdfPath(item.path)) { showUnknownFileModal(); return; }
     deviceOpenBusy = true;
     resetSvgZoom();
     showToast('⏳ جاري فتح الملف...', 0);
@@ -377,6 +518,7 @@ export async function openOnDevice(item) {
 
 export function smartOpen(item) {
     if (!item || !item.path) return;
+    if (isPlaceholderPdfPath(item.path)) { showUnknownFileModal(); return; }
     if (isNativeApp()) { openOnDevice(item); return; }
     if (isBrowserImage(item.path)) { openWithBrowser(item); return; }
     showOpenOptions(item);
