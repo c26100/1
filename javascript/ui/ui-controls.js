@@ -84,6 +84,12 @@ export function showLockedGroupModal(hex) {
                 border:1px solid #ffcc00;background:rgba(255,204,0,0.15);
                 color:#ffcc00;font-weight:bold;font-size:14px;cursor:pointer;
             ">📋 نسخ الرقم</button>
+            <a id="locked-contact-btn"
+   href="https://wa.me/201556081322?text=HEX%3A%20${encodeURIComponent(cleanHex)}"
+   target="_blank" rel="noopener noreferrer"
+   style="...">
+   💬 واتساب المسؤول
+</a>
             <button id="locked-close-btn" type="button" style="
                 flex:1;min-width:100px;padding:10px 16px;border-radius:10px;
                 border:1px solid #555;background:#333;
