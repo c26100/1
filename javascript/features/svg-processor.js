@@ -5,7 +5,7 @@
 import { RAW_CONTENT_BASE, TAP_THRESHOLD_MS } from '../core/config.js';
 import { getCumulativeTranslate, getGroupImage, wrapText } from '../core/utils.js';
 import { setSvgHref } from '../core/compat.js';
-import { smartOpen, showUnknownFileModal } from '../ui/pdf-viewer.js';
+import { smartOpen } from '../ui/pdf-viewer.js';
 
 let lastOpenAt = 0;
 const OPEN_DEBOUNCE_MS = 700;
@@ -169,6 +169,59 @@ export function startHover() {
     }, 250);
 }
 
+// ✅ رسم زر واتساب احترافي لخانات "o" / X.pdf
+function renderPlaceholderWhatsAppVisual(r, x, y, w, h) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const pad = Math.min(w, h) * 0.06;
+    const bx = x + pad;
+    const by = y + pad;
+    const bw = w - pad * 2;
+    const bh = h - pad * 2;
+
+    const bgRect = document.createElementNS(NS, 'rect');
+    bgRect.setAttribute('x', bx);
+    bgRect.setAttribute('y', by);
+    bgRect.setAttribute('width', bw);
+    bgRect.setAttribute('height', bh);
+    bgRect.setAttribute('rx', Math.min(16, bw / 6, bh / 6));
+    bgRect.style.fill = 'rgba(37,211,102,0.12)';
+    bgRect.style.stroke = '#25D366';
+    bgRect.style.strokeWidth = '2.5';
+    bgRect.style.pointerEvents = 'none';
+    bgRect.style.filter = 'drop-shadow(0 2px 8px rgba(37,211,102,0.25))';
+
+    const btnW = Math.min(bw - 12, 140);
+    const btnH = Math.min(bh - 12, 44);
+    const btnX = x + (w - btnW) / 2;
+    const btnY = y + (h - btnH) / 2;
+
+    const btnRect = document.createElementNS(NS, 'rect');
+    btnRect.setAttribute('x', btnX);
+    btnRect.setAttribute('y', btnY);
+    btnRect.setAttribute('width', btnW);
+    btnRect.setAttribute('height', btnH);
+    btnRect.setAttribute('rx', btnH / 2);
+    btnRect.style.fill = '#25D366';
+    btnRect.style.pointerEvents = 'none';
+    btnRect.style.filter = 'drop-shadow(0 4px 10px rgba(37,211,102,0.4))';
+
+    const txt = document.createElementNS(NS, 'text');
+    txt.setAttribute('x', x + w / 2);
+    txt.setAttribute('y', y + h / 2);
+    txt.setAttribute('text-anchor', 'middle');
+    txt.setAttribute('dominant-baseline', 'central');
+    txt.style.fill = '#04260f';
+    txt.style.fontWeight = '900';
+    txt.style.fontFamily = "'Segoe UI', Tahoma, sans-serif";
+    txt.style.fontSize = Math.min(16, btnH * 0.42) + 'px';
+    txt.style.pointerEvents = 'none';
+    txt.textContent = '💬 واتساب';
+
+    r.parentNode.insertBefore(bgRect, r.nextSibling);
+    r.parentNode.insertBefore(btnRect, bgRect.nextSibling);
+    r.parentNode.insertBefore(txt, btnRect.nextSibling);
+}
+
 export function processRect(r) {
     if (r.hasAttribute('data-processed')) return;
 
@@ -197,8 +250,11 @@ export function processRect(r) {
     const w = parseFloat(r.getAttribute('width')) || r.getBBox().width;
     const x = parseFloat(r.getAttribute('x')) || 0;
     const y = parseFloat(r.getAttribute('y')) || 0;
+    const h = parseFloat(r.getAttribute('height')) || r.getBBox().height;
 
-    if (name && name.trim() !== '') {
+    if (isPlaceholder) {
+        renderPlaceholderWhatsAppVisual(r, x, y, w, h);
+    } else if (name && name.trim() !== '') {
         const fs = Math.max(8, Math.min(12, w * 0.11));
         const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
         txt.setAttribute('x', x + w / 2);
@@ -247,7 +303,16 @@ export function processRect(r) {
         lastOpenAt = now;
 
         if (isPlaceholder) {
-            showUnknownFileModal();
+            // ✅ استيراد ديناميكي عشان لو pdf-viewer القديم في الكاش، svg-processor يفضل شغال
+            import('../ui/pdf-viewer.js').then(m => {
+                if (typeof m.showUnknownFileModal === 'function') {
+                    m.showUnknownFileModal();
+                } else {
+                    smartOpen({ path: 'X.pdf' });
+                }
+            }).catch(() => {
+                smartOpen({ path: 'X.pdf' });
+            });
             return;
         }
         smartOpen({ path: href.replace(RAW_CONTENT_BASE, '') });
