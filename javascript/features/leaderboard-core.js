@@ -19,16 +19,16 @@ export const LeaderboardCache = {
             }));
         } catch (e) {}
     },
-load(maxAgeMs = LEADERBOARD_CACHE_TTL) {
-    try {
-        const raw = localStorage.getItem(LEADERBOARD_CACHE_KEY);
-        if (!raw) return null;
-        const parsed = JSON.parse(raw);
-        if (!parsed || !Array.isArray(parsed.data)) return null;
-        if (maxAgeMs !== Infinity && Date.now() - parsed.savedAt > maxAgeMs) return null;
-        return filterLeaderboard(parsed.data);
-    } catch (e) { return null; }
-},
+    load(maxAgeMs = LEADERBOARD_CACHE_TTL) {
+        try {
+            const raw = localStorage.getItem(LEADERBOARD_CACHE_KEY);
+            if (!raw) return null;
+            const parsed = JSON.parse(raw);
+            if (!parsed || !Array.isArray(parsed.data)) return null;
+            if (maxAgeMs !== Infinity && Date.now() - parsed.savedAt > maxAgeMs) return null;
+            return filterLeaderboard(parsed.data);
+        } catch (e) { return null; }
+    },
     loadStale() {
         return this.load(Infinity);
     },
@@ -38,10 +38,18 @@ load(maxAgeMs = LEADERBOARD_CACHE_TTL) {
     updateLocalScore(name, score, deviceId) {
         try {
             const current = this.loadStale() || [];
-            const cleanName = String(name || '').trim().slice(0, 30) || 'Unknown';
+
+            // ✅ الاسم ممكن يكون فاضي — ممنوع fallback لـ 'Unknown'
+            const cleanName = String(name || '').trim().slice(0, 30);
             const cleanDevice = String(deviceId || '').slice(0, 64);
             const cleanScore = Math.max(0, Math.floor(Number(score) || 0));
             if (!cleanDevice) return current;
+
+            // ✅ HEX الجهاز الحالي (للعرض جنب الاسم)
+            let staticHex = '';
+            try {
+                staticHex = (localStorage.getItem('static_hex_id') || '').toUpperCase();
+            } catch (e) {}
 
             const now = Date.now();
             const nk = nameKey(cleanName);
@@ -69,11 +77,17 @@ load(maxAgeMs = LEADERBOARD_CACHE_TTL) {
                     const prevScore = Number(e.score) || 0;
                     const newScore = Math.max(prevScore, cleanScore);
                     const newIds = Array.from(new Set(ids.concat(cleanDevice)));
+
+                    // ✅ لو السكور أعلى (أو مساوي) نحدّث الاسم والـ device_id والـ staticHex
+                    const takeNew = cleanScore >= prevScore;
                     return Object.assign({}, e, {
                         score: newScore,
-                        name: (cleanScore >= prevScore) ? cleanName : e.name,
-                        device_id: (cleanScore >= prevScore) ? cleanDevice : (e.device_id || cleanDevice),
+                        name: takeNew ? cleanName : (e.name || ''),
+                        device_id: takeNew ? cleanDevice : (e.device_id || cleanDevice),
                         deviceIds: newIds,
+                        staticHex: takeNew
+                            ? (staticHex || e.staticHex || '')
+                            : (e.staticHex || staticHex),
                         ts: now
                     });
                 }
@@ -90,7 +104,8 @@ load(maxAgeMs = LEADERBOARD_CACHE_TTL) {
                     ts: now,
                     screen: traits.screen,
                     dpr: traits.dpr,
-                    devType: traits.devType
+                    devType: traits.devType,
+                    staticHex: staticHex
                 });
             }
 
@@ -141,7 +156,8 @@ export function clearPendingScoreUpload() {
 
 export function queueScoreUpload(playerName, score, deviceId) {
     try {
-        const cleanName = String(playerName || '').trim().slice(0, 30) || 'Unknown';
+        // ✅ الاسم ممكن يكون فاضي — ممنوع fallback لـ 'Unknown'
+        const cleanName = String(playerName || '').trim().slice(0, 30);
         const cleanDevice = String(deviceId || '').slice(0, 64);
         if (!cleanDevice) return false;
 
@@ -153,8 +169,12 @@ export function queueScoreUpload(playerName, score, deviceId) {
             existing ? (Number(existing.score) || 0) : 0
         );
 
+        // لو الاسم الجديد فاضي بس في pending سابق فيه اسم، خلّي الاسم القديم
+        // (عشان تغيير الاسم لـ '' مش يمسح اسم سابق بالغلط)
+        const effectiveName = cleanName || (existing && existing.name) || '';
+
         const pending = {
-            name: cleanName,
+            name: effectiveName,
             score: Math.max(0, Math.floor(highest)),
             deviceId: cleanDevice,
             ts: (existing && existing.ts) || Date.now(),
@@ -227,7 +247,7 @@ export async function sendScoreToServer(playerName, playerScore, deviceId) {
     try {
         const formData = new FormData();
         formData.append('Type', 'Game_Score');
-        formData.append('Player_Name', playerName);
+        formData.append('Player_Name', playerName || '');
         formData.append('Score', playerScore);
         formData.append('Device_ID', deviceId);
         formData.append('Timestamp', new Date().toLocaleString('ar-EG'));

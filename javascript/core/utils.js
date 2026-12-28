@@ -128,10 +128,12 @@ export function getDisplayName() {
 }
 
 export function getPlayerName() {
-    if (typeof UserTracker !== 'undefined' && typeof UserTracker.getDisplayName === 'function') {
-        return UserTracker.getDisplayName();
-    }
-    return getDisplayName();
+    try {
+        const real = localStorage.getItem('user_real_name');
+        const clean = real ? String(real).trim() : '';
+        if (clean && clean !== 'زائر') return clean;
+    } catch (e) {}
+    return '';
 }
 
 export function getDeviceId() {

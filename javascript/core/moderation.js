@@ -80,17 +80,32 @@ export function getHexFallback(entry) {
 export function filterLeaderboard(entries) {
     if (!Array.isArray(entries)) return entries;
     const result = [];
+
     for (const e of entries) {
         if (!e) continue;
 
         // الحظر الكامل (Device / HEX) لسه بيشيل اللاعب بالكامل
         if (isBannedDevice(e.device_id) || isBannedHex(e.staticHex)) continue;
 
-        // الاسم غير اللائق → يظهر بالـ HEX
+        let rawName = (typeof e.name === 'string') ? e.name.trim() : '';
+        let staticHex = e.staticHex ? String(e.staticHex).toUpperCase() : '';
+
+        // ✅ سجلات قديمة: الاسم كان HEX 8 حروف ومفيش staticHex
+        if (!staticHex && /^[0-9A-F]{8}$/i.test(rawName)) {
+            staticHex = rawName.toUpperCase();
+            rawName = '';
+        }
+        if (rawName === 'Unknown') rawName = '';
+
+        e.name = rawName;
+        e.staticHex = staticHex;
+
+        // الاسم غير اللائق → يتفضّى (الـ HEX يظهر لوحده)
         if (e.name && hasProfanity(e.name)) {
-            e.name = getHexFallback(e);
+            e.name = '';
             e.sanitized = true;
         }
+
         result.push(e);
     }
     return result;

@@ -38,7 +38,19 @@ function renderStatusWithRefresh(statusEl, text, className, onRefresh) {
         });
     }
 }
+function formatPlayerLabel(e) {
+    const name = (e && e.name) ? String(e.name).trim() : '';
+    const hex = (e && e.staticHex) ? String(e.staticHex).toUpperCase() : '';
+    const safeName = name ? escapeHTML(name) : '';
+    const safeHex = hex ? escapeHTML(hex) : '';
 
+    if (safeName && safeHex) {
+        return `${safeName} <span style="font-size:11px;color:#9aa0a6;direction:ltr;margin-inline-start:6px;opacity:0.9;">${safeHex}</span>`;
+    }
+    if (safeHex) return `<span style="font-size:11px;color:#9aa0a6;direction:ltr;">${safeHex}</span>`;
+    if (safeName) return safeName;
+    return '';
+}
 export function renderLeaderboard(listEl, top5, currentDeviceId) {
     if (!listEl) return;
     if (!top5 || !top5.length) {

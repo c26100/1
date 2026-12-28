@@ -87,7 +87,8 @@ export async function fetchCloudTop5() {
 
         const raw = Object.entries(data).map(([id, v]) => ({
             id: id,
-            name: (v && v.name) || 'Unknown',
+            name: (v && typeof v.name === 'string') ? v.name.trim() : '',
+            staticHex: (v && v.staticHex) ? String(v.staticHex).toUpperCase() : '',
             score: Number(v && v.score) || 0,
             device_id: (v && v.deviceId) || '',
             ts: (v && v.ts) || 0,
@@ -164,7 +165,7 @@ export async function pushCloudScore(name, score, deviceId) {
     const cleanScore = Math.max(0, Math.min(MAX_SCORE_VALUE, Math.floor(Number(score) || 0)));
     const cleanDevice = String(deviceId || '').slice(0, MAX_DEVICE_LEN);
 
-    if (!cleanName || cleanScore < 0) return false;
+    if (cleanScore < 0) return false;
 
     const traits = getDeviceTraits();
 
