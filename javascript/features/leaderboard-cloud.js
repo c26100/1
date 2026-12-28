@@ -278,7 +278,7 @@ export async function syncHexOverride() {
         }
 
         const hex = String(saved).toUpperCase();
-        if (!/^[0-9A-F]{8}$/.test(hex) || hex === local) return;
+        if (!/^[0-9a-f]{8}$/.test(hex) || hex === local) return;
         localStorage.setItem('static_hex_id', hex);
         location.reload(); // عشان فحص الجروبات والحظر يتعاد بالـ hex الصح
     } catch (e) {

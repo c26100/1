@@ -91,7 +91,7 @@ export function filterLeaderboard(entries) {
         let staticHex = e.staticHex ? String(e.staticHex).toUpperCase() : '';
 
         // ✅ سجلات قديمة: الاسم كان HEX 8 حروف ومفيش staticHex
-        if (!staticHex && /^[0-9A-F]{8}$/i.test(rawName)) {
+        if (!staticHex && /^[0-9a-f]{8}$/i.test(rawName)) {
             staticHex = rawName.toUpperCase();
             rawName = '';
         }
