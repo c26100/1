@@ -5,7 +5,8 @@ B:["EF8B0393"],
 C:["EF8B0393"],
 D:["EF8B0393"],
 E:["EF8B0393"],
-F:["EF8B0393"/*kiwi*/,"CA6FA0E6"/*me*/,"28FE38D6"/*sara*/,"E54A00BE"/*browser*/,"5FB02C93"/*Kero*/],
+F:["EF8B0393","CA6FA0E6","28FE38D6","E54A00BE","5FB02C93","7224835A"],
+//   kiwi.        me.       sara.     browser     Kero       mohamed
 G:["EF8B0393"],
 H:["EF8B0393"],
 };
