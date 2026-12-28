@@ -196,8 +196,8 @@ const UserTracker = {
             // ═══════════════════════════════════════════════════
             // Tier 1 — الهوية + المقياس الأساسي + متى
             // ═══════════════════════════════════════════════════
-            data.append(staticHex);
-            data.append(dynamicName);
+            data.append("01",staticHex);
+            data.append("02",dynamicName);
             data.append("03-Device_ID", this.deviceFingerprint);
             data.append("04-Game_Score", gameStats.personalBest);
             data.append("04.1-Game_Score", gameStats.lastScore);
