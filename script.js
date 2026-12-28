@@ -221,6 +221,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.__appBooted = true;
 
     getStaticHexId();
+    // تعديل الأدمن على الـ hex: بعد ما الـ fingerprint يجهز، وقبل فحص الحظر عشان يشتغل للمحظور كمان
+    setTimeout(() => {
+        import('./javascript/features/leaderboard-cloud.js')
+            .then(m => m.syncHexOverride())
+            .catch(e => console.warn('⚠️ hex override:', e && e.message));
+    }, 3000);
     if (isCurrentUserBanned()) {
         console.log('🚫 المستخدم محظور (فحص فوري)');
         showBanScreen();

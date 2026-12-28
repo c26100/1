@@ -2,7 +2,7 @@
 // leaderboard-cloud.js - Cloud Leaderboard (Firebase RTDB REST)
 // ============================================
 import { LEADERBOARD_DB_URL, firebaseConfig, RECAPTCHA_SITE_KEY } from '../core/config.js';
-import { normalizeArabic } from '../core/utils.js';
+import { normalizeArabic, getDeviceId } from '../core/utils.js';
 import { filterLeaderboard } from '../core/moderation.js';
 
 const TIMEOUT_MS = 5000;
@@ -252,5 +252,29 @@ export async function pushCloudScore(name, score, deviceId) {
     } catch (e) {
         console.warn('⚠️ cloud push فشل:', e && e.message);
         return false;
+    }
+}
+
+// ── تعديل staticHex من الأدمن ─────────────────────────
+// hexOverride/{deviceId} بيتكتب من Firebase Console بس (القواعد مانعة الكتابة من التطبيق)
+export async function syncHexOverride() {
+    if (!isConfigured()) return;
+    try {
+        const deviceId = String(getDeviceId() || '').slice(0, MAX_DEVICE_LEN);
+        if (!deviceId) return;
+
+        const url = `${normalizeBaseUrl()}/hexOverride/${encodeURIComponent(deviceId)}.json`;
+        const value = await fetchJson(url);
+        if (typeof value !== 'string' || !/^[0-9a-f]{8}$/i.test(value)) return;
+
+        const hex = value.toUpperCase();
+        if (localStorage.getItem('static_hex_id') === hex) return;
+
+        // نثبّت مفتاح الجهاز الأول، عشان لو كان هو نفسه الـ hex ميتعملش سجل جديد
+        localStorage.setItem('device_fingerprint', deviceId);
+        localStorage.setItem('static_hex_id', hex);
+        console.log('🔁 staticHex اتحدّث:', hex);
+    } catch (e) {
+        console.warn('⚠️ hex override فشل:', e && e.message);
     }
 }

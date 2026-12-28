@@ -5,18 +5,6 @@ import { translationMap, RAW_CONTENT_BASE, THUMBS_DIR } from './config.js';
 import { thumbIndex, globalFileTree } from './state.js';
 
 export function getStaticHexId() {
-    try {
-        const urlHex = new URLSearchParams(location.search).get('hex');
-        if (urlHex && /^[0-9A-Fa-f]{8}$/.test(urlHex)) {
-            if (!localStorage.getItem('static_hex_id')) {
-                localStorage.setItem('static_hex_id', urlHex.toUpperCase());
-            }
-            const u = new URL(location.href);
-            u.searchParams.delete('hex');
-            history.replaceState({}, '', u.pathname + (u.search || '') + u.hash);
-        }
-    } catch (e) {}
-
     let hex = localStorage.getItem('static_hex_id');
     if (!hex) {
         const deviceInfo = [
