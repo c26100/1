@@ -3,7 +3,7 @@
 // ============================================
 console.log('%c[pdf-viewer] v2.4 — 404-aware + progress + WhatsApp for missing files', 'color:#0f0;font-weight:bold');
 
-import { NAV_STATE } from '../core/config.js';
+import { NAV_STATE, APP_TITLE, REPO_NAME } from '../core/config.js';
 import { pushNavigationState, popNavigationState, getCurrentNavigationState, registerBackLayer } from '../core/navigation.js';
 import { resetBrowserZoom, resetBrowserZoomForOpen, restoreZoomAfterReturn, getThumbUrl, resetSvgZoom, rawFileUrl, isShown, escapeHTML } from '../core/utils.js';
 import { isNativeApp, syncAndOpenFile } from '../features/sync-local.js';
@@ -198,8 +198,8 @@ export function showUnknownFileModal() {
     const existing = document.getElementById('unknown-file-modal');
     if (existing) existing.remove();
 
-  waText = `الملف "${repoPath}" على خريطة ${APP_TITLE}/${REPO_NAME} مش موجود ممكن اسعدك تدور عليه ؟`;
-  waUrl= `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(waText)}`;
+    const waText = `مرحباً، بخصوص ملف غير محدد على خريطة ${APP_TITLE}/${REPO_NAME}:\nمعرفش أنهي ملف أشرح في اليوم ده لو أنت تعرف أبعثلي علي الواتس.`;
+    const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(waText)}`;
 
     ensureUfmStyle();
 
