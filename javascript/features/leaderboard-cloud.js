@@ -24,18 +24,36 @@ function normalizeBaseUrl() {
 async function fetchJson(url, opts) {
     let controller = null;
     let timer = null;
+
     try {
         if (typeof AbortController !== 'undefined') {
             controller = new AbortController();
-            timer = setTimeout(() => { try { controller.abort(); } catch (e) {} }, TIMEOUT_MS);
+            timer = setTimeout(() => {
+                try { controller.abort(); } catch (e) {}
+            }, TIMEOUT_MS);
         }
-    } catch (e) { controller = null; }
-    try {
+
         const finalOpts = Object.assign({}, opts || {});
         if (controller) finalOpts.signal = controller.signal;
+
         const res = await fetch(url, finalOpts);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return await res.json();
+        const responseText = await res.text();
+
+        if (!res.ok) {
+            console.error('Firebase Error Details:', {
+                status: res.status,
+                url: url,
+                method: finalOpts.method || 'GET',
+                response: responseText
+            });
+
+            throw new Error(
+                `HTTP ${res.status}: ${responseText}`
+            );
+        }
+
+        return responseText ? JSON.parse(responseText) : null;
+
     } finally {
         if (timer) clearTimeout(timer);
     }
