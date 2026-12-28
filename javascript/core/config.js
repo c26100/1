@@ -19,7 +19,6 @@ export const firebaseConfig = {
   appId: "1:170158425915:web:5803fddef869d10556191e",
   measurementId: "G-PB7ZH4B0QV"
 };
-
 // مفتاح reCAPTCHA Enterprise لـ App Check (مفتاح عام، مش سر)
 export const RECAPTCHA_SITE_KEY = "";
 
