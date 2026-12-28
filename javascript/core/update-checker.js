@@ -153,7 +153,7 @@ async function getCurrentCacheVersion() {
 }
 
 function siteBaseText(version) {
-    return version ? `🌐 تحديث الموقع (v${version})` : '🌐 تحديث الموقع';
+    return version ? `🌐 تحديث (v${version})` : '🌐 تحديث الموقع';
 }
 
 async function refreshSiteButton() {
