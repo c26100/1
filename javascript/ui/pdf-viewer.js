@@ -292,7 +292,7 @@ export function showFileNotFoundModal(filePath) {
     const fileName = String(filePath || '').split('/').pop() || 'الملف';
     const repoPath = String(filePath || '').replace(/^\/+/, '');
 
-    const waText = `مرحباً،\n\nالملف "${fileName}" على خريطة CS26 مش موجود في الريبو (رابط قديم أو الملف اتحذف).\n\nالمسار: ${repoPath}\n\nلو أنت عندك الملف ده، ممكن تبعتهولي؟`;
+    const waText = `الملف "${repoPath}" على خريطة ${APP_TITLE}/${REPO_NAME} مش موجود ممكن اسعدك تدور عليه ؟`;
     const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(waText)}`;
 
     ensureUfmStyle();
