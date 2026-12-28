@@ -334,11 +334,10 @@ export function showFileNotFoundModal(filePath) {
                 <line x1="8" y1="11" x2="14" y2="11"></line>
             </svg>
         </div>
-        <div style="font-size:19px;font-weight:800;color:#fff;margin-bottom:8px;">الملف ده مش موجود 🔍</div>
-        <div style="font-size:13.5px;color:#9aa0a6;line-height:1.7;margin-bottom:20px;">
-            الملف ده مش موجود في الريبو<br>
-            (رابط قديم أو الملف اتحذف).<br><br>
-            <span style="font-size:11.5px;color:#777;direction:ltr;display:inline-block;word-break:break-all;padding:0 10px;">${escapeHTML(repoPath)}</span><br><br>
+        <div style="font-size:20px;font-weight:800;color:#fff;margin-bottom:8px;">الملف ده مش موجود 🔍</div>
+        <div style="font-size:20px;color:#9aa0a6;line-height:1.7;margin-bottom:20px;">
+<br><br>
+            <span style="font-size:20px;color:#777;direction:ltr;display:inline-block;word-break:break-all;padding:0 10px;">${escapeHTML(repoPath)}</span><br><br>
             لو أنت عندك الملف ده، ممكن تبعتهولي على الواتس.
         </div>
         <a id="fuf-wa-btn" class="ufm-wa-btn" href="${waUrl}" target="_blank" rel="noopener noreferrer" style="
