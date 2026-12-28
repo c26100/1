@@ -4,7 +4,7 @@
 import { translationMap, RAW_CONTENT_BASE, THUMBS_DIR } from './config.js';
 import { thumbIndex, globalFileTree } from './state.js';
 
-// ✅ تطبيع الـ staticHex: 8 chars → 9 chars (pad 0 على اليسار)
+// ── staticHex: تطبيع 8 → 9 (pad 0 على اليسار) ─────────
 export function normalizeStaticHex(hex) {
     if (!hex) return '';
     let h = String(hex).toUpperCase().replace(/[^0-9A-F]/g, '');
@@ -13,7 +13,7 @@ export function normalizeStaticHex(hex) {
     return h;
 }
 
-// ✅ توليد staticHex 9 chars جديد
+// ── توليد staticHex 9 chars جديد ───────────────────────
 export function generateStaticHex9() {
     let h = '';
     try {
@@ -31,7 +31,7 @@ export function generateStaticHex9() {
     return h;
 }
 
-// ✅ memoization عشان نتجنب race + migration تلقائية
+// ── memoization عشان نتجنب race + migration تلقائية ───
 let _cachedHex = null;
 
 export function getStaticHexId() {
@@ -42,12 +42,10 @@ export function getStaticHexId() {
 
     let hex = stored ? normalizeStaticHex(stored) : '';
 
-    // لو مش موجود أو غير صالح (أقل من 8 hex chars) → نولّد جديد
     if (!hex || hex.length < 8) {
         hex = generateStaticHex9();
     }
 
-    // نحفظ لو تغيّر (migration من 8 لـ 9)
     if (hex !== stored) {
         try { localStorage.setItem('static_hex_id', hex); } catch (e) {}
     }
@@ -56,8 +54,7 @@ export function getStaticHexId() {
     return hex;
 }
 
-// (باقي الدوال — بدون تغيير: normalizeArabic, autoTranslate, escapeHTML, ...)
-
+// ── تطبيع النص العربي ─────────────────────────────────
 export function normalizeArabic(text) {
     if (!text) return '';
     text = String(text);
@@ -70,6 +67,7 @@ export function normalizeArabic(text) {
         .toLowerCase().trim();
 }
 
+// ── الترجمة التلقائية لأسماء الملفات ──────────────────
 const translationRules = Object.entries(translationMap).map(([en, ar]) => {
     const escaped = en.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const pattern = /^[a-z]{1,3}$/i.test(en) ? `(?<![a-z])${escaped}(?![a-z])` : escaped;
@@ -94,6 +92,7 @@ export function autoTranslate(filename) {
     return arabic;
 }
 
+// ── escapeHTML ────────────────────────────────────────
 export function escapeHTML(value) {
     var _v = (value === undefined || value === null) ? '' : value;
     return String(_v).replace(/[&<>"']/g, ch => ({
@@ -101,6 +100,7 @@ export function escapeHTML(value) {
     }[ch]));
 }
 
+// ── debounce ──────────────────────────────────────────
 export function debounce(func, delay) {
     let timeoutId;
     return function (...args) {
@@ -109,6 +109,7 @@ export function debounce(func, delay) {
     };
 }
 
+// ── تراكم translations في SVG ─────────────────────────
 export function getCumulativeTranslate(element) {
     let x = 0, y = 0, current = element;
     while (current && current.tagName !== 'svg') {
@@ -125,6 +126,7 @@ export function getCumulativeTranslate(element) {
     return { x, y };
 }
 
+// ── صورة المجموعة داخل SVG ────────────────────────────
 export function getGroupImage(element) {
     let current = element;
     while (current && current.tagName !== 'svg') {
@@ -144,6 +146,7 @@ export function getGroupImage(element) {
     return null;
 }
 
+// ── أسماء العرض ───────────────────────────────────────
 export function getDisplayName() {
     const realName = localStorage.getItem('user_real_name');
     if (realName && realName.trim()) return realName.trim();
@@ -168,9 +171,7 @@ export function getDeviceId() {
     return getStaticHexId();
 }
 
-// (wrapText + zoom + viewport + caches — بدون تغيير)
-// ... نفس الكود الأصلي من utils.js
-
+// ── wrapText (قياس النص بـ canvas) ────────────────────
 let _measureCtx = null;
 const _measureCache = new Map();
 
@@ -234,47 +235,7 @@ export function wrapText(el, maxW) {
     return { lines, height: lines * lh };
 }
 
-export function wrapText(el, maxW) {
-    const txt = el.getAttribute('data-original-text');
-    if (!txt) return { lines: 0, height: 0 };
-
-    const words = txt.split(/\s+/);
-    el.textContent = '';
-
-    const fs = parseFloat(el.style.fontSize) || 10;
-    const font = `${el.style.fontWeight || 'normal'} ${fs}px ${el.style.fontFamily || 'Arial'}`;
-    const lh = fs * 1.1;
-    const xAttr = el.getAttribute('x') || '0';
-
-    let ts = document.createElementNS('http://www.w3.org/2000/svg', 'tspan');
-    ts.setAttribute('x', xAttr);
-    ts.setAttribute('dy', '0');
-    el.appendChild(ts);
-
-    let line = '';
-    let lines = 1;
-
-    words.forEach(word => {
-        const test = line + (line ? ' ' : '') + word;
-        if (measureTextWidth(test, font) > maxW - 5 && line) {
-            ts.textContent = line;
-            ts = document.createElementNS('http://www.w3.org/2000/svg', 'tspan');
-            ts.setAttribute('x', xAttr);
-            ts.setAttribute('dy', lh + 'px');
-            ts.textContent = word;
-            el.appendChild(ts);
-            line = word;
-            lines++;
-        } else {
-            line = test;
-        }
-    });
-    if (line) ts.textContent = line;
-
-    return { lines, height: lines * lh };
-}
-
-// Zoom + Pan + Pinch
+// ── Zoom + Pan + Pinch ────────────────────────────────
 let currentSvgZoom = 1;
 const MIN_SVG_ZOOM = 1;
 const MAX_SVG_ZOOM = 4;
@@ -283,7 +244,7 @@ let touchHoverActive = false;
 export function setTouchHoverActive(v) { touchHoverActive = !!v; }
 export function isTouchHoverActive() { return touchHoverActive; }
 
-// ✅ مزامنة ارتفاع الـ viewport (علاج الفراغ الأسود في أندرويد/الويب فيو)
+// ── مزامنة ارتفاع الـ viewport ────────────────────────
 let _vpSyncWired = false;
 
 export function syncAppViewportHeight() {
@@ -321,7 +282,6 @@ function wireViewportSync() {
 }
 
 export function setupMouseWheelZoom() {
-    // ✅ تحديث ارتفاع الشاشة أول حاجة قبل أي شرط
     syncAppViewportHeight();
     wireViewportSync();
 
@@ -360,7 +320,6 @@ export function setupMouseWheelZoom() {
         } catch (e) {}
     };
 
-    // rAF coalescing
     let _pendingZoom = null;
     let _zoomRaf = null;
 
@@ -567,7 +526,7 @@ export function resetSvgZoom() {
     } catch (e) {}
 }
 
-// قفل زوم المتصفح
+// ── قفل زوم المتصفح ───────────────────────────────────
 const VIEWPORT_LOCKED = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no';
 const viewportMeta = () => document.querySelector('meta[name=viewport]');
 
@@ -613,12 +572,14 @@ if (typeof document !== 'undefined') {
     window.addEventListener('pageshow', (e) => { if (e.persisted) lockBrowserViewport(); });
 }
 
+// ── isShown ───────────────────────────────────────────
 export function isShown(el) {
     if (!el) return false;
     const cs = getComputedStyle(el);
     return cs.display !== 'none' && cs.visibility !== 'hidden';
 }
 
+// ── getThumbUrl ───────────────────────────────────────
 export function getThumbUrl(path) {
     if (!path) return null;
     const clean = String(path).replace(/^\.?\//, '');
@@ -628,6 +589,7 @@ export function getThumbUrl(path) {
     return `${RAW_CONTENT_BASE}${encoded}?v=${sha.slice(0, 8)}`;
 }
 
+// ── rawFileUrl ────────────────────────────────────────
 export function rawFileUrl(path) {
     const clean = String(path || '').trim();
     if (/^https?:\/\//i.test(clean)) return clean;
@@ -638,6 +600,7 @@ export function rawFileUrl(path) {
     return sha ? `${url}?v=${sha.slice(0, 8)}` : url;
 }
 
+// ── hardClearCaches ───────────────────────────────────
 async function hardClearCaches() {
     try {
         if (!('caches' in window)) return;
@@ -646,6 +609,7 @@ async function hardClearCaches() {
     } catch (e) {}
 }
 
+// ── clearAppCaches ────────────────────────────────────
 export async function clearAppCaches(timeoutMs = 4000) {
     if (!('serviceWorker' in navigator)) {
         await hardClearCaches();
@@ -679,6 +643,7 @@ export async function clearAppCaches(timeoutMs = 4000) {
     return swOk;
 }
 
+// ── hardResetApp ──────────────────────────────────────
 export async function hardResetApp() {
     const savedLockKey = (() => {
         try { return localStorage.getItem('hex_lock_key'); } catch (e) { return null; }
