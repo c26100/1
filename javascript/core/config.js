@@ -10,14 +10,14 @@ export const REPO_NAME = "1";
 export const APP_TITLE = "CS26";
 export const GITHUB_USER = "c26100";
 export const firebaseConfig = {
-  apiKey: "AIzaSyD7TwoWL2IMT56r9-ZjNZsNsCrfBDgKNT0",
-  authDomain: "cs26100-18ac7.firebaseapp.com",
-  databaseURL: "https://cs26100-18ac7-default-rtdb.firebaseio.com",
-  projectId: "cs26100-18ac7",
-  storageBucket: "cs26100-18ac7.firebasestorage.app",
-  messagingSenderId: "170158425915",
-  appId: "1:170158425915:web:5803fddef869d10556191e",
-  measurementId: "G-PB7ZH4B0QV"
+  apiKey: "AIzaSyB7iTwv7lGvwuMF-yCowp7no2OFPLojQJ0",
+  authDomain: "c26100-facdf.firebaseapp.com",
+  databaseURL: "https://c26100-facdf-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "c26100-facdf",
+  storageBucket: "c26100-facdf.firebasestorage.app",
+  messagingSenderId: "783668178208",
+  appId: "1:783668178208:web:12d38e6be3fcb09e6fbb45",
+  measurementId: "G-1K7FNNF1WJ"
 };
 // مفتاح reCAPTCHA Enterprise لـ App Check (مفتاح عام، مش سر)
 export const RECAPTCHA_SITE_KEY = "";
