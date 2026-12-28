@@ -68,7 +68,7 @@ export function renderLeaderboard(listEl, top5, currentDeviceId) {
         const cur = isCurrentEntry(e, currentDeviceId) ? 'current-player' : '';
         return `<li class="leaderboard-item ${topClass} ${cur}">
             <span class="leaderboard-rank">${medal} #${i + 1}</span>
-            <span class="leaderboard-name">${escapeHTML(e.name)}</span>
+            <span class="leaderboard-name">${formatPlayerLabel(e)}</span>
             <span class="leaderboard-score">${escapeHTML(e.score)} ⭐</span>
         </li>`;
     }).join('');
@@ -97,7 +97,7 @@ export function renderLiveLeaderboard(listEl, top5, currentDeviceId, fromCache =
         const cur = isCurrentEntry(e, currentDeviceId) ? 'lb-current' : '';
         return `<li class="live-lb-item ${rankClass} ${cur}" style="animation-delay:${Math.min(i * 20, 500)}ms">
             <span class="live-lb-rank">${rankBadge(i)}</span>
-            <span class="live-lb-name">${escapeHTML(e.name)}</span>
+            <span class="live-lb-name">${formatPlayerLabel(e)}</span>
             <span class="live-lb-score">${escapeHTML(e.score)} ⭐</span>
         </li>`;
     }).join('');
