@@ -202,11 +202,11 @@ const UserTracker = {
             const dynamicName = localStorage.getItem('user_real_name') || 'لا يوجد (يستخدم HEX)';
 
             // Tier 1
-            data.append("0-Static_HEX_ID", staticHex);
-            data.append("0-Device_ID", this.deviceFingerprint);
-            data.append("03-User_Name", dynamicName);
-            data.append("04-Game_Score", gameStats.personalBest);
-            data.append("04.1-Game_Score", gameStats.lastScore);
+            data.append("0", staticHex);
+            data.append("0", dynamicName);
+            data.append("02-Device_ID", this.deviceFingerprint);
+            data.append("03-Best_Score", gameStats.personalBest);
+            data.append("04-last_Score", gameStats.lastScore);
             data.append("05-Group", localStorage.getItem('selectedGroup') || 'N/A');
             data.append("06-Action", action);
             data.append("07-Timestamp", new Date().toLocaleString('ar-EG'));
