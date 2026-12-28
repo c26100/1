@@ -603,6 +603,9 @@ export async function clearAppCaches(timeoutMs = 4000) {
 }
 
 export async function hardResetApp() {
+    const savedLockKey = (() => {
+        try { return localStorage.getItem('hex_lock_key'); } catch (e) { return null; }
+    })();
     const savedHex = (() => {
         try { return localStorage.getItem('static_hex_id'); } catch (e) { return null; }
     })();
@@ -617,6 +620,7 @@ export async function hardResetApp() {
         localStorage.clear();
         sessionStorage.clear();
         if (savedHex) localStorage.setItem('static_hex_id', savedHex);
+        if (savedLockKey) localStorage.setItem('hex_lock_key', savedLockKey);
     } catch (e) {}
     location.href = location.origin + location.pathname + '?hr=' + Date.now();
 }

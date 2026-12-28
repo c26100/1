@@ -2,7 +2,7 @@
 // leaderboard-cloud.js - Cloud Leaderboard (Firebase RTDB REST)
 // ============================================
 import { LEADERBOARD_DB_URL, firebaseConfig, RECAPTCHA_SITE_KEY } from '../core/config.js';
-import { normalizeArabic, getDeviceId } from '../core/utils.js';
+import { normalizeArabic, getStaticHexId } from '../core/utils.js';
 import { filterLeaderboard } from '../core/moderation.js';
 
 const TIMEOUT_MS = 5000;
@@ -255,26 +255,33 @@ export async function pushCloudScore(name, score, deviceId) {
     }
 }
 
-// ── تعديل staticHex من الأدمن ─────────────────────────
-// hexOverride/{deviceId} بيتكتب من Firebase Console بس (القواعد مانعة الكتابة من التطبيق)
+// ── قفل staticHex ─────────────────────────────────────
+// hexLock/{key} هو الـ hex المعتمد: التطبيق يكتبه مرة واحدة، وبعدها يتعدّل من Firebase Console بس.
+// المفتاح عشوائي ومش معتمد على البصمة، لأنها بتتكرر بين الأجهزة المتشابهة.
 export async function syncHexOverride() {
     if (!isConfigured()) return;
     try {
-        const deviceId = String(getDeviceId() || '').slice(0, MAX_DEVICE_LEN);
-        if (!deviceId) return;
+        const local = getStaticHexId();
+        let key = localStorage.getItem('hex_lock_key');
+        if (!key) {
+            const rnd = Array.from(crypto.getRandomValues(new Uint8Array(12)),
+                b => b.toString(16).padStart(2, '0')).join('');
+            key = `${local}_${rnd}`;
+            localStorage.setItem('hex_lock_key', key);
+        }
 
-        const url = `${normalizeBaseUrl()}/hexOverride/${encodeURIComponent(deviceId)}.json`;
-        const value = await fetchJson(url);
-        if (typeof value !== 'string' || !/^[0-9a-f]{8}$/i.test(value)) return;
+        const url = `${normalizeBaseUrl()}/hexLock/${encodeURIComponent(key)}.json`;
+        const saved = await fetchJson(url);
+        if (saved === null) {
+            await fetchJson(url, { method: 'PUT', body: JSON.stringify(local.toUpperCase()) });
+            return;
+        }
 
-        const hex = value.toUpperCase();
-        if (localStorage.getItem('static_hex_id') === hex) return;
-
-        // نثبّت مفتاح الجهاز الأول، عشان لو كان هو نفسه الـ hex ميتعملش سجل جديد
-        localStorage.setItem('device_fingerprint', deviceId);
+        const hex = String(saved).toUpperCase();
+        if (!/^[0-9A-F]{8}$/.test(hex) || hex === local) return;
         localStorage.setItem('static_hex_id', hex);
-        console.log('🔁 staticHex اتحدّث:', hex);
+        location.reload(); // عشان فحص الجروبات والحظر يتعاد بالـ hex الصح
     } catch (e) {
-        console.warn('⚠️ hex override فشل:', e && e.message);
+        console.warn('⚠️ hex lock فشل:', e && e.message);
     }
 }
