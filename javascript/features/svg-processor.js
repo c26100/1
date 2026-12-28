@@ -182,17 +182,23 @@ export function processRect(r) {
         r.setAttribute('data-href', href);
     }
 
-    // ── كشف الـ placeholder: إما x.pdf حرفي، أو href فاضي بـ class o/x ──
-    const cleanForCheck = href.split('#')[0].split('?')[0].replace(/^(\.?\/)+/, '');
-    const isLiteralX = /(^|\/)x\.pdf$/i.test(cleanForCheck);
     const isEmptyHref = !href || href === '#';
-    const isPlaceholderClass = r.classList.contains('o') || r.classList.contains('x');
-    const isPlaceholder = isLiteralX || (isEmptyHref && isPlaceholderClass);
+    const isXCell = r.classList.contains('x');
+    const isOCell = r.classList.contains('o') && isEmptyHref;
 
-    if (isPlaceholder) {
+    // ══ x = ملغي: visual only، مفيش أي تفاعل ══
+    if (isXCell) {
+        r.style.pointerEvents = 'none';
+        r.style.cursor = 'default';
+        r.setAttribute('data-processed', 'true');
+        return;
+    }
+
+    // ══ o = فاضي: قابل للضغط → شاشة واتساب ══
+    if (isOCell) {
         r.classList.add('is-placeholder-slot');
         r.style.cursor = 'pointer';
-        // hover لطيف يوضّح إنه قابل للضغط
+
         r.addEventListener('mouseenter', () => {
             r.style.stroke = '#25D366';
             r.style.strokeWidth = '3px';
@@ -203,10 +209,62 @@ export function processRect(r) {
             r.style.strokeWidth = '';
             r.style.filter = '';
         });
+
+        const openPlaceholder = () => {
+            const now = Date.now();
+            if (now - lastOpenAt < OPEN_DEBOUNCE_MS) return;
+            lastOpenAt = now;
+            import('../ui/pdf-viewer.js').then(m => {
+                if (typeof m.showUnknownFileModal === 'function') m.showUnknownFileModal();
+            }).catch(() => {});
+        };
+
+        r.onclick = openPlaceholder;
+
+        const scrollContainer = document.getElementById('scroll-container');
+        if (scrollContainer) {
+            let sx = 0, sy = 0, moved = false, startT = 0, startSL = 0;
+
+            r.addEventListener('touchstart', function (e) {
+                if (e.touches.length > 1) { moved = true; return; }
+                const t = e.touches[0];
+                startT = Date.now();
+                startSL = scrollContainer.scrollLeft;
+                sx = t ? t.clientX : 0;
+                sy = t ? t.clientY : 0;
+                moved = false;
+            }, { passive: true });
+
+            r.addEventListener('touchmove', function (e) {
+                if (e.touches.length > 1) { moved = true; return; }
+                const t = e.touches[0];
+                if (!t) return;
+                if (Math.abs(t.clientX - sx) > 8 || Math.abs(t.clientY - sy) > 8) moved = true;
+            }, { passive: true });
+
+            r.addEventListener('touchend', function (e) {
+                if (e.touches.length > 0) return;
+                if (!moved &&
+                    Math.abs(scrollContainer.scrollLeft - startSL) < 10 &&
+                    startT && (Date.now() - startT) < TAP_THRESHOLD_MS) {
+                    openPlaceholder();
+                }
+                startT = 0;
+            }, { passive: true });
+
+            r.addEventListener('touchcancel', function () {
+                moved = true;
+                startT = 0;
+            }, { passive: true });
+        }
+
+        r.setAttribute('data-processed', 'true');
+        return;
     }
 
+    // ══ خلية عادية فيها href ══
     const dataFull = r.getAttribute('data-full-text');
-    const fileName = (href !== '#' && !isPlaceholder)
+    const fileName = (href !== '#')
         ? href.split('/').pop().split('#')[0].split('.').slice(0, -1).join('.')
         : '';
     const name = dataFull || fileName || '';
@@ -214,14 +272,8 @@ export function processRect(r) {
     const w = parseFloat(r.getAttribute('width')) || r.getBBox().width;
     const x = parseFloat(r.getAttribute('x')) || 0;
     const y = parseFloat(r.getAttribute('y')) || 0;
-    const h = parseFloat(r.getAttribute('height')) || r.getBBox().height;
 
-    if (isLiteralX) {
-        // x.pdf الحرفي: زر واتساب مرسوم جوه المربع
-        renderPlaceholderWhatsAppVisual(r, x, y, w, h);
-    } else if (isPlaceholder) {
-        // o/x: خليه شفاف زي ما هو، بس قابل للضغط
-    } else if (name && name.trim() !== '') {
+    if (name && name.trim() !== '') {
         const fs = Math.max(8, Math.min(12, w * 0.11));
         const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
         txt.setAttribute('x', x + w / 2);
@@ -255,7 +307,6 @@ export function processRect(r) {
     r.addEventListener('mouseover', (e) => {
         if (e.pointerType && e.pointerType !== 'mouse') return;
         if (Date.now() - lastTouchAt < 500) return;
-        if (isPlaceholder) return;   // مفيش hover zoom على المكان
         startHover.call(r);
     });
     r.addEventListener('mouseout', (e) => {
@@ -264,25 +315,9 @@ export function processRect(r) {
     });
 
     const openFile = () => {
+        if (!href || href === '#') return;
         const now = Date.now();
         if (now - lastOpenAt < OPEN_DEBOUNCE_MS) return;
-
-        // ✅ المكان: شاشة الواتس (قبل أي early-return على href فاضي)
-        if (isPlaceholder) {
-            lastOpenAt = now;
-            import('../ui/pdf-viewer.js').then(m => {
-                if (typeof m.showUnknownFileModal === 'function') {
-                    m.showUnknownFileModal();
-                } else {
-                    smartOpen({ path: 'X.pdf' });
-                }
-            }).catch(() => {
-                smartOpen({ path: 'X.pdf' });
-            });
-            return;
-        }
-
-        if (!href || href === '#') return;
         lastOpenAt = now;
         smartOpen({ path: href.replace(RAW_CONTENT_BASE, '') });
     };
@@ -297,10 +332,7 @@ export function processRect(r) {
 
         r.addEventListener('touchstart', function (e) {
             if (e.touches.length > 1) {
-                rectTouchMoved = true;
-                rectTouchStartTime = 0;
-                clearTimeout(holdTimer);
-                return;
+                rectTouchMoved = true; rectTouchStartTime = 0; clearTimeout(holdTimer); return;
             }
             const t = e.touches[0];
             rectTouchStartTime = Date.now();
@@ -310,7 +342,6 @@ export function processRect(r) {
             rectTouchMoved = false;
 
             clearTimeout(holdTimer);
-            if (isPlaceholder) return;   // مفيش hover zoom على المكان
             holdTimer = setTimeout(() => {
                 if (!rectTouchMoved && !document.body.classList.contains('disable-hover')) {
                     startHover.call(r);
@@ -323,8 +354,7 @@ export function processRect(r) {
             const t = e.touches[0];
             if (!t) return;
             if (Math.abs(t.clientX - rectTouchStartX) > 8 || Math.abs(t.clientY - rectTouchStartY) > 8) {
-                rectTouchMoved = true;
-                clearTimeout(holdTimer);
+                rectTouchMoved = true; clearTimeout(holdTimer);
             }
         }, { passive: true });
 
@@ -350,72 +380,22 @@ export function processRect(r) {
 
     r.setAttribute('data-processed', 'true');
 }
-// ✅ رسم زر واتساب احترافي لخانات "o" / X.pdf
-function renderPlaceholderWhatsAppVisual(r, x, y, w, h) {
-    const NS = 'http://www.w3.org/2000/svg';
-    const pad = Math.min(w, h) * 0.06;
-    const bx = x + pad;
-    const by = y + pad;
-    const bw = w - pad * 2;
-    const bh = h - pad * 2;
-
-    const bgRect = document.createElementNS(NS, 'rect');
-    bgRect.setAttribute('x', bx);
-    bgRect.setAttribute('y', by);
-    bgRect.setAttribute('width', bw);
-    bgRect.setAttribute('height', bh);
-    bgRect.setAttribute('rx', Math.min(16, bw / 6, bh / 6));
-    bgRect.style.fill = 'rgba(37,211,102,0.12)';
-    bgRect.style.stroke = '#25D366';
-    bgRect.style.strokeWidth = '2.5';
-    bgRect.style.pointerEvents = 'none';
-    bgRect.style.filter = 'drop-shadow(0 2px 8px rgba(37,211,102,0.25))';
-
-    const btnW = Math.min(bw - 12, 140);
-    const btnH = Math.min(bh - 12, 44);
-    const btnX = x + (w - btnW) / 2;
-    const btnY = y + (h - btnH) / 2;
-
-    const btnRect = document.createElementNS(NS, 'rect');
-    btnRect.setAttribute('x', btnX);
-    btnRect.setAttribute('y', btnY);
-    btnRect.setAttribute('width', btnW);
-    btnRect.setAttribute('height', btnH);
-    btnRect.setAttribute('rx', btnH / 2);
-    btnRect.style.fill = '#25D366';
-    btnRect.style.pointerEvents = 'none';
-    btnRect.style.filter = 'drop-shadow(0 4px 10px rgba(37,211,102,0.4))';
-
-    const txt = document.createElementNS(NS, 'text');
-    txt.setAttribute('x', x + w / 2);
-    txt.setAttribute('y', y + h / 2);
-    txt.setAttribute('text-anchor', 'middle');
-    txt.setAttribute('dominant-baseline', 'central');
-    txt.style.fill = '#04260f';
-    txt.style.fontWeight = '900';
-    txt.style.fontFamily = "'Segoe UI', Tahoma, sans-serif";
-    txt.style.fontSize = Math.min(16, btnH * 0.42) + 'px';
-    txt.style.pointerEvents = 'none';
-    txt.textContent = '💬 واتساب';
-
-    r.parentNode.insertBefore(bgRect, r.nextSibling);
-    r.parentNode.insertBefore(btnRect, bgRect.nextSibling);
-    r.parentNode.insertBefore(txt, btnRect.nextSibling);
-}
-
 
 export function scan() {
     const mainSvg = document.getElementById('main-svg');
     if (!mainSvg) return;
 
     console.log('🔍 تشغيل scan()...');
-    const rects = mainSvg.querySelectorAll('rect.image-mapper-shape, rect.m');
+    const rects = mainSvg.querySelectorAll('rect.image-mapper-shape, rect.m, rect.o, rect.x');
     console.log(`✅ تم اكتشاف ${rects.length} مستطيل`);
 
     rects.forEach(r => {
         processRect(r);
         const href = r.getAttribute('data-href') || '';
-        if (href === '#' || href === '') {
+        const isX = r.classList.contains('x');
+        const isO = r.classList.contains('o');
+
+        if (!isX && !isO && (href === '#' || href === '')) {
             r.style.display = 'none';
             const label = r.__label || r.parentNode.querySelector(`.rect-label[data-original-for='${r.dataset.href}']`);
             const bg = r.__bg || r.parentNode.querySelector(`.label-bg[data-original-for='${r.dataset.href}']`);
@@ -430,11 +410,18 @@ export function scan() {
             mutations.forEach(mutation => {
                 mutation.addedNodes.forEach(node => {
                     if (node.nodeType === 1) {
-                        if (node.tagName === 'rect' && (node.classList.contains('m') || node.classList.contains('image-mapper-shape'))) {
+                        if (node.tagName === 'rect' && (
+                            node.classList.contains('m') ||
+                            node.classList.contains('image-mapper-shape') ||
+                            node.classList.contains('o') ||
+                            node.classList.contains('x')
+                        )) {
                             processRect(node);
                         }
                         if (node.querySelectorAll) {
-                            const newRects = node.querySelectorAll('rect.m, rect.image-mapper-shape');
+                            const newRects = node.querySelectorAll(
+                                'rect.m, rect.image-mapper-shape, rect.o, rect.x'
+                            );
                             newRects.forEach(rect => processRect(rect));
                         }
                         if (node.tagName === 'image' && node.closest && node.closest('#group-specific-content')) {

@@ -3,18 +3,10 @@ import { getMapForWeek } from './config.js';
 
 const DEFAULT_SLOT_CLASS = 'o';
 
-function isPlaceholder(href) {
-  if (!href) return true;
-  let h = String(href).trim();
-  if (h === '#') return true;
-  try { h = decodeURIComponent(h); } catch (e) {}
-  h = h.split('#')[0].split('?')[0].replace(/^(\.?\/)+/, '').trim();
-  return /(^|\/)x\.pdf$/i.test(h);
-}
-
 function getAttrs(item) {
   if (item == null) return { cls: DEFAULT_SLOT_CLASS, href: '' };
 
+  // strings زي "o" / "x"
   if (typeof item === 'string' || typeof item === 'number') {
     if (item === 'x' || item === 'X') {
       return { cls: 'x', href: '' };
@@ -22,8 +14,9 @@ function getAttrs(item) {
     return { cls: item || DEFAULT_SLOT_CLASS, href: '' };
   }
 
+  // objects زي {cls: "m l", href: "..."}
   const cls = item.cls || DEFAULT_SLOT_CLASS;
-  const href = isPlaceholder(item.href) ? '' : (item.href || '');
+  const href = item.href || '';
   return { cls, href };
 }
 
