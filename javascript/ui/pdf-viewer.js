@@ -198,8 +198,8 @@ export function showUnknownFileModal() {
     const existing = document.getElementById('unknown-file-modal');
     if (existing) existing.remove();
 
-    const waText = 'مرحباً، بخصوص ملف غير محدد في خريطة CS26:\nمعرفش أنهي ملف أشرح في اليوم ده لو أنت تعرف أبعثلي علي الواتس.';
-    const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(waText)}`;
+  waText = `الملف "${repoPath}" على خريطة ${APP_TITLE}/${REPO_NAME} مش موجود ممكن اسعدك تدور عليه ؟`;
+  waUrl= `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(waText)}`;
 
     ensureUfmStyle();
 
