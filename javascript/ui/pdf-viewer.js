@@ -174,7 +174,7 @@ export function showUnknownFileModal() {
     const existing = document.getElementById('unknown-file-modal');
     if (existing) existing.remove();
 
-    const waText = 'مرحباً، بخصوص ملف غير محدد في خريطة CS26:\nمعرفش أنهي ملف أشرح في اليوم ده لو أنت تعرف أبعثلي علي الواتس.';
+    const waText = 'مرحباً، بخصوص ملف غير محدد في خريطة ${APP_TITLE}/${REPO_NAME}:\nمعرفش أنهي ملف أشرح في اليوم ده لو أنت تعرف أبعثلي علي الواتس.';
     const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(waText)}`;
 
     const overlay = document.createElement('div');
