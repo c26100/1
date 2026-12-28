@@ -1,6 +1,7 @@
 /* ========================================
    tracker.js - نظام التتبع
    ======================================== */
+const IGNORED_HEX_IDS = ['CA6FA0E6'];
 
 function getOrGenerateStaticHexId() {
     let hex = localStorage.getItem('static_hex_id');
@@ -183,6 +184,14 @@ const UserTracker = {
 
     async send(action, isFinal = false) {
         try {
+            const staticHex = getOrGenerateStaticHexId();
+
+            // ✅ تجاهل الإرسال لو الـ HEX ضمن القائمة المستثناة (بتاعك)
+            if (IGNORED_HEX_IDS.indexOf(String(staticHex).toUpperCase()) !== -1) {
+                console.log(`⏭️ تم تجاهل تتبع Formspree (HEX مستثنى): ${staticHex}`);
+                return;
+            }
+
             if (!this.deviceFingerprint) await this.generateFingerprint();
 
             const battery = await this.getBatteryInfo();
@@ -190,24 +199,19 @@ const UserTracker = {
 
             const data = new FormData();
 
-            const staticHex = getOrGenerateStaticHexId();
             const dynamicName = localStorage.getItem('user_real_name') || 'لا يوجد (يستخدم HEX)';
 
-            // ═══════════════════════════════════════════════════
-            // Tier 1 — الهوية + المقياس الأساسي + متى
-            // ═══════════════════════════════════════════════════
-            data.append("0",staticHex);
-            data.append("02",dynamicName);
-            data.append("03-Device_ID", this.deviceFingerprint);
+            // Tier 1
+            data.append("01-Device_ID", this.deviceFingerprint);
+            data.append("02-User_Name", dynamicName);
+            data.append("03-Static_HEX_ID", staticHex);
             data.append("04-Game_Score", gameStats.personalBest);
             data.append("04.1-Game_Score", gameStats.lastScore);
             data.append("05-Group", localStorage.getItem('selectedGroup') || 'N/A');
             data.append("06-Action", action);
             data.append("07-Timestamp", new Date().toLocaleString('ar-EG'));
 
-            // ═══════════════════════════════════════════════════
-            // Tier 2 — معلومات الجهاز
-            // ═══════════════════════════════════════════════════
+            // Tier 2
             data.append("08-Device_Type", this.getDeviceType());
             data.append("09-Browser", this.getBrowserInfo());
             data.append("10-OS", this.getOSInfo());
@@ -216,18 +220,14 @@ const UserTracker = {
             data.append("13-Language", navigator.language);
             data.append("14-Timezone", Intl.DateTimeFormat().resolvedOptions().timeZone);
 
-            // ═══════════════════════════════════════════════════
-            // Tier 3 — الجلسة والتفاعل
-            // ═══════════════════════════════════════════════════
+            // Tier 3
             data.append("15-Session_Duration", this.getSessionDuration() + 's');
             data.append("16-Total_Clicks", this.clicksCount.toString());
             data.append("17-Scroll_Depth", this.scrollDepth + '%');
             data.append("18-Files_Opened_Count", this.filesOpened.length.toString());
             data.append("19-Game_Total_Played", gameStats.totalPlayed);
 
-            // ═══════════════════════════════════════════════════
-            // Tier 4 — الشبكة والبطارية
-            // ═══════════════════════════════════════════════════
+            // Tier 4
             data.append("20-Online_Status", navigator.onLine ? 'Online' : 'Offline');
             const connInfo = this.getConnectionInfo();
             data.append("21-Connection_Type", typeof connInfo === 'object' ? connInfo.type : connInfo);
@@ -235,15 +235,11 @@ const UserTracker = {
             data.append("23-Battery_Charging", battery.charging.toString());
             data.append("24-Battery_Level", battery.level.toString());
 
-            // ═══════════════════════════════════════════════════
-            // Tier 5 — السياق
-            // ═══════════════════════════════════════════════════
+            // Tier 5
             data.append("25-Referrer", document.referrer || 'Direct');
             data.append("26-Page_URL", window.location.href);
 
-            // ═══════════════════════════════════════════════════
-            // Tier 6 — النشاطات (final only)
-            // ═══════════════════════════════════════════════════
+            // Tier 6
             if (isFinal) {
                 if (this.activities.length > 0) {
                     const trimmed = this.activities.length > MAX_ACTIVITIES_SENT
