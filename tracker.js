@@ -203,7 +203,7 @@ const UserTracker = {
 
             // Tier 1
             data.append("0", staticHex);
-            data.append("0", dynamicName);
+            data.append("00", dynamicName);
             data.append("02-Device_ID", this.deviceFingerprint);
             data.append("03-Best_Score", gameStats.personalBest);
             data.append("04-last_Score", gameStats.lastScore);
