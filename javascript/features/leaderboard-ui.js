@@ -59,8 +59,8 @@ export function renderLeaderboard(listEl, top5, currentDeviceId) {
         </li>`;
         return;
     }
-    const _medals = ['🥇', '🥈', '🥉'];
-    listEl.innerHTML = top5.map((e, i) => {
+    const rows = mergeLeaderboardEntries(top5);
+    listEl.innerHTML = rows.map((e, i) => {
         const medal = (_medals[i] !== undefined) ? _medals[i] : '';
         const topClass = i < 3 ? `top${i + 1}` : '';
         const cur = isCurrentEntry(e, currentDeviceId) ? 'current-player' : '';
@@ -90,7 +90,8 @@ export function renderLiveLeaderboard(listEl, top5, currentDeviceId, fromCache =
         return;
     }
 
-    listEl.innerHTML = top5.map((e, i) => {
+    const rows = mergeLeaderboardEntries(top5);
+    listEl.innerHTML = rows.map((e, i) => {
         const rankClass = i < 3 ? `lb-rank-${i + 1}` : '';
         const cur = isCurrentEntry(e, currentDeviceId) ? 'lb-current' : '';
         return `<li class="live-lb-item ${rankClass} ${cur}" style="animation-delay:${Math.min(i * 20, 500)}ms">
@@ -188,4 +189,41 @@ export async function loadLiveLeaderboard(listEl, currentDeviceId, statusEl = nu
 export function refreshPersonalRecordUI(elementId = 'personalRecordValue') {
     const el = document.getElementById(elementId);
     if (el) el.textContent = PersonalRecord.get();
+}
+function mergeLeaderboardEntries(entries = []) {
+    const map = new Map();
+
+    for (const e of entries) {
+        if (!e) continue;
+
+        const hex = e.staticHex ? String(e.staticHex).trim().toUpperCase() : '';
+        const nameKey = e.name ? String(e.name).trim().toLowerCase().replace(/\s+/g, ' ') : '';
+        const key = nameKey || hex;
+        if (!key) continue;
+
+        const score = Number(e.score) || 0;
+        const prev = map.get(key);
+
+        if (!prev) {
+            map.set(key, { ...e, score });
+            continue;
+        }
+
+        const prevScore = Number(prev.score) || 0;
+        const best = score > prevScore ? { ...prev, ...e, score } : { ...e, ...prev, score: prevScore };
+        const mergedDevices = Array.from(new Set([
+            ...(Array.isArray(prev.deviceIds) ? prev.deviceIds : []),
+            ...(Array.isArray(e.deviceIds) ? e.deviceIds : []),
+            prev.device_id,
+            e.device_id
+        ].filter(Boolean)));
+
+        map.set(key, {
+            ...best,
+            staticHex: prev.staticHex || e.staticHex || '',
+            deviceIds: mergedDevices
+        });
+    }
+
+    return Array.from(map.values()).sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0));
 }
