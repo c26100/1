@@ -34,7 +34,7 @@ export function initializeMiniGame() {
     const liveLeaderboardStatus = document.getElementById('liveLeaderboardStatus');
 
     if (!gameContainer || !runner) return;
-
+wireSubjectPickerButton();
     const lanes = [20, 50, 80];
     const START_HEARTS = 3;
 
@@ -201,13 +201,14 @@ export function initializeMiniGame() {
         // ✅ العرض من الكاش المحلي فقط (بدون طلب شبكة)
         const cached = LeaderboardCache.loadStale() || [];
 
-        if (leaderboardList) {
-            renderLeaderboard(leaderboardList, cached, deviceId);
-        }
 
-        if (liveLeaderboardList) {
-            renderLiveLeaderboard(liveLeaderboardList, cached, deviceId, true, liveLeaderboardStatus, 'cache');
-        }
+if (leaderboardList) {
+    renderLeaderboard(leaderboardList, cached, deviceId);
+}
+
+if (liveLeaderboardList) {
+    loadLiveLeaderboard(liveLeaderboardList, deviceId, liveLeaderboardStatus).catch(() => {});
+}
 
         if (typeof window.trackGameScore === 'function') {
             window.trackGameScore(score);

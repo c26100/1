@@ -1112,3 +1112,42 @@ body:not(.search-is-open) #js-toggle-container { display: none !important; }
 .gs-action-btn:active {
   transform: scale(0.97);
 }
+/* ============================================
+   🆕 زر اختيار المادة في شاشة اللعبة
+   ============================================ */
+.live-lb-title-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: transparent;
+    border: 1px solid rgba(255, 204, 0, 0.35);
+    color: #f39c12;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    padding: 6px 10px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.live-lb-title-btn:hover {
+    background: rgba(255, 204, 0, 0.15);
+    border-color: #ffcc00;
+    transform: translateY(-1px);
+}
+
+.live-lb-title-btn:active {
+    transform: translateY(0) scale(0.97);
+}
+
+.live-lb-title-arrow {
+    font-size: 11px;
+    opacity: 0.7;
+    transition: transform 0.2s ease;
+}
+
+.live-lb-title-btn:hover .live-lb-title-arrow {
+    transform: translateY(1px);
+}
