@@ -2,7 +2,7 @@
 // subjects-scores.js - الاتصال بسيرفر الدرجات (مفيش بيانات هنا)
 // ============================================
 // ✏️ حط هنا رابط الـ Worker
-export const SUBJECTS_API_URL = 'https://subjects-api.george-reda-nazir-b.workers.dev/';
+export const SUBJECTS_API_URL = 'https://subjects-api.george-reda-nazir-b.workers.dev/;
 
 export const ALL_SUBJECTS_KEY = '__ALL__';
 const TOKEN_KEY = 'subjects_token';
