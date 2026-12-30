@@ -40,26 +40,20 @@ function rankBadge(i) {
 }
 
 function renderStatusWithRefresh(statusEl, text, className, onRefresh) {
-    if (statusEl) {
-    const modeText = isCombined ? '📊 جميع المواد' : `📚 ${_board.key}`;
-    statusEl.innerHTML = `
-        <span>${modeText} • من ${weightInfo.value} • ${scores.length} طالب</span>
-        <button type="button" class="lb-privacy-btn" title="الخصوصية والأصدقاء">⚙️</button>
-    `;
-    statusEl.className = 'live-lb-status loaded';
-
-    const privacyBtn = statusEl.querySelector('.lb-privacy-btn');
-    if (privacyBtn) {
-        privacyBtn.addEventListener('click', (e) => {
+    if (!statusEl) return;
+    statusEl.innerHTML = `${text} <button type="button" class="lb-refresh-btn" title="تحديث الكاش" aria-label="تحديث الكاش">🔄</button>`;
+    statusEl.className = className;
+    const btn = statusEl.querySelector('.lb-refresh-btn');
+    if (btn) {
+        btn.addEventListener('click', (e) => {
             e.stopPropagation();
-            showAccountModal(() => {
-                if (_currentSubject) renderSubjectLeaderboard(listEl, _currentSubject, statusEl);
-            });
+            if (btn.disabled) return;
+            btn.disabled = true;
+            btn.textContent = '⏳';
+            try { onRefresh(); } catch (err) {}
         });
     }
 }
-
-    }
 
 function formatPlayerLabel(e) {
     if (!e) return '';
@@ -313,8 +307,21 @@ function drawSubjectBoard(listEl, statusEl) {
 
     if (statusEl) {
         const modeText = isCombined ? '📊 جميع المواد' : `📚 ${_board.key}`;
-        statusEl.textContent = `${modeText} • من ${weightInfo.value} • ${scores.length} طالب`;
+        statusEl.innerHTML = `
+            <span>${modeText} • من ${weightInfo.value} • ${scores.length} طالب</span>
+            <button type="button" class="lb-privacy-btn" title="الخصوصية والأصدقاء">⚙️</button>
+        `;
         statusEl.className = 'live-lb-status loaded';
+
+        const privacyBtn = statusEl.querySelector('.lb-privacy-btn');
+        if (privacyBtn) {
+            privacyBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                showAccountModal(() => {
+                    if (_currentSubject) renderSubjectLeaderboard(listEl, _currentSubject, statusEl);
+                });
+            });
+        }
     }
 }
 
@@ -352,7 +359,6 @@ function selectWeight(weight) {
 
     const listEl = document.getElementById('liveLeaderboardList');
     const statusEl = document.getElementById('liveLeaderboardStatus');
-    const deviceId = getDeviceId();
     if (listEl && _currentSubject) {
         drawSubjectBoard(listEl, statusEl);
     }
@@ -412,11 +418,6 @@ export async function showSubjectPickerModal() {
         `;
 
         box.querySelector('[data-close]').addEventListener('click', close);
-        box.querySelector('[data-account]').addEventListener('click', () => {
-            close();
-            // بعد الإغلاق حدّث القائمة بالإعدادات الجديدة
-            showAccountModal(() => { if (_currentSubject) selectSubject(_currentSubject); });
-        });
         box.querySelectorAll('[data-subject]').forEach(btn => {
             btn.addEventListener('click', () => {
                 close();
