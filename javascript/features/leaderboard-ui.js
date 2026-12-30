@@ -428,10 +428,24 @@ export async function showSubjectPickerModal() {
             close();
             selectSubject(null);
         });
+        box.querySelector('[data-open-login]')?.addEventListener('click', () => {
+            close();
+            showAccountModal('', () => {
+                // بعد تسجيل الدخول أو الإغلاق، نرجع نفتح قائمة المواد
+                showSubjectPickerModal();
+            });
+        });
     };
 
     if (!getToken()) {
-        draw(`<div class="spm-empty">سجل دخول عشان تشوف المواد</div>`);
+        draw(`
+            <div class="spm-empty" style="display:flex;flex-direction:column;gap:12px;align-items:center;">
+                <span>🔒 سجل دخول عشان تشوف المواد</span>
+                <button type="button" class="spm-item all-option" data-open-login style="width:100%;justify-content:center;">
+                    <span>🔑 تسجيل الدخول (HEX + الكود)</span>
+                </button>
+            </div>
+        `);
         return;
     }
 
