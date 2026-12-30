@@ -317,9 +317,9 @@ function drawSubjectBoard(listEl, statusEl) {
         if (privacyBtn) {
             privacyBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
-                showAccountModal(() => {
-                    if (_currentSubject) renderSubjectLeaderboard(listEl, _currentSubject, statusEl);
-                });
+                showAccountModal(_board.key, () => {
+    if (_currentSubject) renderSubjectLeaderboard(listEl, _currentSubject, statusEl);
+});
             });
         }
     }

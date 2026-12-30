@@ -49,7 +49,7 @@ function ensureStyles() {
     document.head.appendChild(st);
 }
 
-export function showAccountModal(onClose = () => {}) {
+export function showAccountModal(subject = '', onClose = () => {}) {
     document.getElementById('subject-account-modal')?.remove();
     ensureStyles();
 
@@ -83,7 +83,7 @@ export function showAccountModal(onClose = () => {}) {
             e.target.disabled = true;
             try {
                 await login(box.querySelector('[data-hex]').value, box.querySelector('[data-code]').value);
-                await refresh('profile');
+                await refresh('profile', subject ? { subject } : {});
             } catch (err) {
                 e.target.disabled = false;
                 showError(err.message);
@@ -91,17 +91,19 @@ export function showAccountModal(onClose = () => {}) {
         };
     }
 
-    function person(subject, p, buttons) {
+    function person(subjectKey, p, buttons) {
         const label = p.name ? `${p.name} (${p.hex})` : p.hex;
         const actions = buttons.map(([action, text]) =>
-            `<button data-action="${action}" data-subject="${escapeHTML(subject)}" data-hex="${escapeHTML(p.hex)}">${text}</button>`
+            `<button data-action="${action}" data-subject="${escapeHTML(subjectKey)}" data-hex="${escapeHTML(p.hex)}">${text}</button>`
         ).join(' ');
         return `<div class="sac-row"><span>${escapeHTML(label)}</span><span>${actions}</span></div>`;
     }
 
     function renderProfile(me) {
-        const sections = me.subjects.map(s => `
-            <h4>📚 ${escapeHTML(s.subject)}</h4>
+        const sections = me.subjects.map(s => {
+            const title = s.subject === '__ALL__' ? 'جميع المواد' : s.subject;
+            return `
+            <h4>📚 ${escapeHTML(title)}</h4>
             <select data-privacy="${escapeHTML(s.subject)}">
                 ${Object.entries(LEVEL_LABELS).map(([v, t]) =>
                     `<option value="${v}"${v === s.privacy ? ' selected' : ''}>${t}</option>`).join('')}
@@ -112,11 +114,12 @@ export function showAccountModal(onClose = () => {}) {
             <div class="sac-friend-search" data-subject="${escapeHTML(s.subject)}">
                 <input data-friend-input placeholder="🔍 ابحث بالاسم الحقيقي..." autocomplete="off">
                 <div class="sac-suggestions"></div>
-            </div>`).join('');
+            </div>`;
+        }).join('');
 
         box.innerHTML = `
             <h3>⚙️ ${escapeHTML(me.name || me.hex)}</h3>
-            ${sections || '<div>مفيش مواد مسجلة لك</div>'}
+            ${sections || '<div>مفيش مواد متاحة لك</div>'}
             <div class="sac-error"></div>
             <div class="sac-row"><button data-logout>خروج</button><button data-close>تم</button></div>`;
 
@@ -129,9 +132,9 @@ export function showAccountModal(onClose = () => {}) {
             el.onclick = () => refresh(el.dataset.action, { subject: el.dataset.subject, hex: el.dataset.hex });
         });
 
-        // ✅ بحث بالاسم + اقتراحات فورية + كيبورد + تحميل
+        // ✅ بحث بالاسم + اقتراحات فورية + كيبورد
         box.querySelectorAll('.sac-friend-search').forEach(wrap => {
-            const subject = wrap.dataset.subject;
+            const subjectKey = wrap.dataset.subject;
             const input = wrap.querySelector('input');
             const sugg = wrap.querySelector('.sac-suggestions');
             let timer = null;
@@ -156,7 +159,7 @@ export function showAccountModal(onClose = () => {}) {
                 hideSugg();
                 input.value = '';
                 lastQuery = '';
-                refresh('addFriend', { subject, hex });
+                refresh('addFriend', { subject: subjectKey, hex });
             };
 
             const doSearch = async () => {
@@ -169,8 +172,7 @@ export function showAccountModal(onClose = () => {}) {
                 sugg.style.display = 'block';
 
                 try {
-                    const { students } = await api('searchStudents', { subject, query: raw });
-                    // لو المستخدم غيّر النص أثناء الطلب، اتجاهل النتيجة القديمة
+                    const { students } = await api('searchStudents', { subject: subjectKey, query: raw });
                     if (input.value.trim() !== raw) return;
 
                     if (!students || !students.length) {
@@ -244,7 +246,7 @@ export function showAccountModal(onClose = () => {}) {
 
     if (getToken()) {
         box.textContent = '⏳ جاري التحميل...';
-        refresh('profile');
+        refresh('profile', subject ? { subject } : {});
     } else {
         renderLogin();
     }
