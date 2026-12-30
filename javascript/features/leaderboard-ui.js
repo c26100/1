@@ -40,20 +40,26 @@ function rankBadge(i) {
 }
 
 function renderStatusWithRefresh(statusEl, text, className, onRefresh) {
-    if (!statusEl) return;
-    statusEl.innerHTML = `${text} <button type="button" class="lb-refresh-btn" title="تحديث الكاش" aria-label="تحديث الكاش">🔄</button>`;
-    statusEl.className = className;
-    const btn = statusEl.querySelector('.lb-refresh-btn');
-    if (btn) {
-        btn.addEventListener('click', (e) => {
+    if (statusEl) {
+    const modeText = isCombined ? '📊 جميع المواد' : `📚 ${_board.key}`;
+    statusEl.innerHTML = `
+        <span>${modeText} • من ${weightInfo.value} • ${scores.length} طالب</span>
+        <button type="button" class="lb-privacy-btn" title="الخصوصية والأصدقاء">⚙️</button>
+    `;
+    statusEl.className = 'live-lb-status loaded';
+
+    const privacyBtn = statusEl.querySelector('.lb-privacy-btn');
+    if (privacyBtn) {
+        privacyBtn.addEventListener('click', (e) => {
             e.stopPropagation();
-            if (btn.disabled) return;
-            btn.disabled = true;
-            btn.textContent = '⏳';
-            try { onRefresh(); } catch (err) {}
+            showAccountModal(() => {
+                if (_currentSubject) renderSubjectLeaderboard(listEl, _currentSubject, statusEl);
+            });
         });
     }
 }
+
+    }
 
 function formatPlayerLabel(e) {
     if (!e) return '';
@@ -402,7 +408,6 @@ export async function showSubjectPickerModal() {
                 <button type="button" class="spm-close" data-close>✖</button>
             </div>
             <div class="spm-list">${listHtml}</div>
-            <button type="button" class="spm-back" data-account>${getToken() ? '⚙️ الخصوصية والأصدقاء' : '🔑 تسجيل الدخول'}</button>
             ${_currentSubject ? `<button type="button" class="spm-back" data-back-game>↩ رجوع للعبة</button>` : ''}
         `;
 

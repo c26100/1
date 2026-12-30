@@ -1207,3 +1207,16 @@ body:not(.search-is-open) #js-toggle-container { display: none !important; }
         padding: 5px 8px;
     }
 }
+.lb-privacy-btn {
+    background: rgba(255, 204, 0, 0.14);
+    border: 1px solid rgba(255, 204, 0, 0.45);
+    color: #ffcc00;
+    border-radius: 8px;
+    padding: 2px 8px;
+    font-size: 12px;
+    cursor: pointer;
+    line-height: 1.4;
+}
+.lb-privacy-btn:hover {
+    background: rgba(255, 204, 0, 0.25);
+}
