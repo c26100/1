@@ -11,16 +11,18 @@ import {
 } from './leaderboard-core.js';
 import { escapeHTML, getDeviceId } from '../core/utils.js';
 import {
-    getVisibleSubjects,
-    getSubjectScores,
+    api,
+    getToken,
     getWeightInfo,
-    getMaxPossibleScore,
     SCORE_WEIGHTS,
     ALL_SUBJECTS_KEY
 } from './subjects-scores.js';
+import { showAccountModal } from './subjects-account.js';
 
 let _currentSubject = null;
 let _currentWeight = 100;
+let _board = null;      // آخر رد من السيرفر للمادة الحالية
+let _boardRequest = 0;  // لتجاهل الردود القديمة
 
 export function getCurrentLeaderboardSubject() { return _currentSubject; }
 export function getCurrentLeaderboardWeight() { return _currentWeight; }
@@ -251,30 +253,60 @@ function mergeLeaderboardEntries(entries = []) {
 // 🆕 لوحة صدارة المواد (يدوي)
 // ════════════════════════════════════════════════════
 
-export function renderSubjectLeaderboard(listEl, subjectKey, statusEl = null) {
+export async function renderSubjectLeaderboard(listEl, subjectKey, statusEl = null) {
     if (!listEl) return;
+    const request = ++_boardRequest;
+    const isStale = () => request !== _boardRequest || _currentSubject !== subjectKey;
 
-    const scores = getSubjectScores(subjectKey, _currentWeight);
+    _board = null;
+    listEl.innerHTML = `<li class="live-lb-empty">⏳ جاري التحميل...</li>`;
+    if (statusEl) {
+        statusEl.textContent = '⏳';
+        statusEl.className = 'live-lb-status';
+    }
+
+    try {
+        const board = await api('board', { subject: subjectKey });
+        if (isStale()) return;
+        _board = { ...board, key: subjectKey };
+        drawSubjectBoard(listEl, statusEl);
+    } catch (err) {
+        if (isStale()) return;
+        listEl.innerHTML = `<li class="live-lb-empty">${escapeHTML(err.message)}</li>`;
+        if (statusEl) {
+            statusEl.textContent = '⚠️';
+            statusEl.className = 'live-lb-status error';
+        }
+    }
+}
+
+function drawSubjectBoard(listEl, statusEl) {
+    if (!_board) return;
     const weightInfo = getWeightInfo(_currentWeight);
-    const maxScore = getMaxPossibleScore(subjectKey, _currentWeight);
-    const isCombined = subjectKey === ALL_SUBJECTS_KEY;
+    const isCombined = _board.key === ALL_SUBJECTS_KEY;
+    const maxScore = weightInfo.value * (isCombined ? _board.subjectCount : 1);
+    const scores = _board.entries
+        .map(e => ({ ...e, score: weightInfo.compute(e) }))
+        .sort((a, b) => b.score - a.score);
 
     if (!scores.length) {
         listEl.innerHTML = `<li class="live-lb-empty">لا توجد درجات لهذه المادة بعد 📚</li>`;
     } else {
         listEl.innerHTML = scores.map((e, i) => {
             const rankClass = i < 3 ? `lb-rank-${i + 1}` : '';
-            const subjectCount = isCombined && e.subjects ? ` <span class="lb-subject-count">(${e.subjects} مواد)</span>` : '';
-            return `<li class="live-lb-item ${rankClass}" style="animation-delay:${Math.min(i * 20, 500)}ms">
+            const cur = e.isMe ? 'lb-current' : '';
+            const label = e.hidden ? '🔒 مخفي' : escapeHTML(e.name);
+            const subjectCount = isCombined && !e.hidden ? ` <span class="lb-subject-count">(${e.subjects} مواد)</span>` : '';
+            return `<li class="live-lb-item ${rankClass} ${cur}" style="animation-delay:${Math.min(i * 20, 500)}ms">
                 <span class="live-lb-rank">${rankBadge(i)}</span>
-                <span class="live-lb-name">${escapeHTML(e.name)}${subjectCount}</span>
+                <span class="live-lb-name">${label}${subjectCount}</span>
                 <span class="live-lb-score">${escapeHTML(e.score)} / ${maxScore}</span>
             </li>`;
         }).join('');
     }
 
     if (statusEl) {
-        const modeText = isCombined ? '📊 جميع المواد' : `📚 ${subjectKey}`;
+        const modeText = isCombined ? '📊 جميع المواد' : `📚 ${_board.key}`;
         statusEl.textContent = `${modeText} • من ${weightInfo.value} • ${scores.length} طالب`;
         statusEl.className = 'live-lb-status loaded';
     }
@@ -316,7 +348,7 @@ function selectWeight(weight) {
     const statusEl = document.getElementById('liveLeaderboardStatus');
     const deviceId = getDeviceId();
     if (listEl && _currentSubject) {
-        renderSubjectLeaderboard(listEl, _currentSubject, statusEl);
+        drawSubjectBoard(listEl, statusEl);
     }
 }
 
@@ -346,7 +378,7 @@ function ensurePickerStyles() {
     document.head.appendChild(st);
 }
 
-export function showSubjectPickerModal() {
+export async function showSubjectPickerModal() {
     const existing = document.getElementById('subject-picker-modal');
     if (existing) existing.remove();
 
@@ -355,59 +387,64 @@ export function showSubjectPickerModal() {
     const overlay = document.createElement('div');
     overlay.id = 'subject-picker-modal';
     overlay.className = 'spm-overlay';
-
-    const visible = getVisibleSubjects();
-
-    const allOptionHtml = visible.length > 1
-        ? `<button type="button" class="spm-item all-option${_currentSubject === ALL_SUBJECTS_KEY ? ' current' : ''}" data-subject="${ALL_SUBJECTS_KEY}">
-                <span>📊 جميع المواد <span class="spm-item-sub">(مجموع الكل)</span></span>
-                <span class="spm-item-icon">∑</span>
-            </button>`
-        : '';
-
-    const itemsHtml = visible.length
-        ? visible.map(s => `<button type="button" class="spm-item${s === _currentSubject ? ' current' : ''}" data-subject="${escapeHTML(s)}">
-                <span>${escapeHTML(s)}</span>
-                <span class="spm-item-icon">📚</span>
-            </button>`).join('')
-        : `<div class="spm-empty">لا توجد مواد متاحة لك حالياً</div>`;
-
-    const backBtnHtml = _currentSubject
-        ? `<button type="button" class="spm-back" data-back-game>↩ رجوع للعبة</button>`
-        : '';
-
     const box = document.createElement('div');
     box.className = 'spm-box';
-    box.innerHTML = `
-        <div class="spm-header">
-            <h3>📚 اختر مادة</h3>
-            <button type="button" class="spm-close" data-close>✖</button>
-        </div>
-        <div class="spm-list">${allOptionHtml}${itemsHtml}</div>
-        ${backBtnHtml}
-    `;
-
     overlay.appendChild(box);
     document.body.appendChild(overlay);
 
     const close = () => overlay.remove();
-
-    box.querySelectorAll('[data-close]').forEach(el => el.addEventListener('click', close));
     overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
 
-    box.querySelectorAll('[data-subject]').forEach(btn => {
-        btn.addEventListener('click', () => {
-            close();
-            selectSubject(btn.dataset.subject);
-        });
-    });
+    const draw = (listHtml) => {
+        box.innerHTML = `
+            <div class="spm-header">
+                <h3>📚 اختر مادة</h3>
+                <button type="button" class="spm-close" data-close>✖</button>
+            </div>
+            <div class="spm-list">${listHtml}</div>
+            <button type="button" class="spm-back" data-account>${getToken() ? '⚙️ الخصوصية والأصدقاء' : '🔑 تسجيل الدخول'}</button>
+            ${_currentSubject ? `<button type="button" class="spm-back" data-back-game>↩ رجوع للعبة</button>` : ''}
+        `;
 
-    const backBtn = box.querySelector('[data-back-game]');
-    if (backBtn) {
-        backBtn.addEventListener('click', () => {
+        box.querySelector('[data-close]').addEventListener('click', close);
+        box.querySelector('[data-account]').addEventListener('click', () => {
+            close();
+            // بعد الإغلاق حدّث القائمة بالإعدادات الجديدة
+            showAccountModal(() => { if (_currentSubject) selectSubject(_currentSubject); });
+        });
+        box.querySelectorAll('[data-subject]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                close();
+                selectSubject(btn.dataset.subject);
+            });
+        });
+        box.querySelector('[data-back-game]')?.addEventListener('click', () => {
             close();
             selectSubject(null);
         });
+    };
+
+    if (!getToken()) {
+        draw(`<div class="spm-empty">سجل دخول عشان تشوف المواد</div>`);
+        return;
+    }
+
+    draw(`<div class="spm-empty">⏳ جاري التحميل...</div>`);
+    try {
+        const { subjects } = await api('subjects');
+        const allOption = subjects.length > 1
+            ? `<button type="button" class="spm-item all-option${_currentSubject === ALL_SUBJECTS_KEY ? ' current' : ''}" data-subject="${ALL_SUBJECTS_KEY}">
+                    <span>📊 جميع المواد <span class="spm-item-sub">(مجموع الكل)</span></span>
+                    <span class="spm-item-icon">∑</span>
+                </button>`
+            : '';
+        const items = subjects.map(s => `<button type="button" class="spm-item${s === _currentSubject ? ' current' : ''}" data-subject="${escapeHTML(s)}">
+                <span>${escapeHTML(s)}</span>
+                <span class="spm-item-icon">📚</span>
+            </button>`).join('');
+        draw(subjects.length ? allOption + items : `<div class="spm-empty">لا توجد مواد متاحة لك حالياً</div>`);
+    } catch (err) {
+        draw(`<div class="spm-empty">${escapeHTML(err.message)}</div>`);
     }
 }
 
