@@ -19,7 +19,7 @@ import { getStaticHexId, normalizeStaticHex } from '../core/utils.js';
 // ═══════════════════════════════════════════════════════════
 export const SUBJECT_SCORES = {
     'English AC': {
-        allowedHexIds: ['261008604','261008984','028FE38D6'],
+        allowedHexIds: ['261008604','261008984','028FE38D6','F259F4D6A'],
         students: [
             { name: 'زينب ابراهيم محمد احمد',        hexId: '261008883', activities: 10, mid1: 27.5,  mid2: 19.5, final: 0 },
             { name: 'سارة خالد محمود احمد',           hexId: '261008884', activities: 10, mid1: 27,    mid2: 19.5, final: 0 },
@@ -35,7 +35,7 @@ export const SUBJECT_SCORES = {
         ]
     },
     'Precalculus': {
-        allowedHexIds: ['261008604','261008984','028FE38D6'],
+        allowedHexIds: ['261008604','261008984','028FE38D6','F259F4D6A'],
         students: [
             { name: 'سارة خالد محمود احمد',           hexId: '261008984', activities: 10, mid1: 30, mid2: 17, final: 0 },
             { name: 'زينب ابراهيم محمد احمد',        hexId: '261008883', activities: 10, mid1: 30, mid2: 17, final: 0 },
