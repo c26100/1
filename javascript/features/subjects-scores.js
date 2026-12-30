@@ -1,13 +1,26 @@
 // ============================================
 // subjects-scores.js - درجات المواد (يدوي فقط)
 // ============================================
-import { GROUP_ACCESS } from '../groups-data.js';
 import { getStaticHexId, normalizeStaticHex } from '../core/utils.js';
-allowedGroups:
-['F']
+
+// ═══════════════════════════════════════════════════════════
+// ✏️ عدّل هنا فقط
+// ─────────────────────────────────────────────────────────
+// allowedHexIds:
+//   - null          → مفتوح للكل
+//   - []            → مفتوح للكل
+//   - ['EF8B0393']  → شخص واحد فقط
+//   - ['EF8B0393','CA6FA0E6','261008883'] → مجموعة أشخاص
+//
+// ملاحظات:
+//   • HEX ممكن يكون 8 أو 9 خانات (بيتطبع تلقائياً)
+//   • حروف كبيرة أو صغيرة — مش مهمة
+//   • لو حابب تسمح برقم جامعي زي "261008883" اكتبه زي ما هو
+//     (7-9 أرقام) في القائمة وهيتعامل معاه كـ HEX تلقائياً
+// ═══════════════════════════════════════════════════════════
 export const SUBJECT_SCORES = {
     'Precalculus': {
-        allowedGroups: null,
+        allowedHexIds: null,   // الكل
         scores: [
             { name: 'أحمد محمد', score: 98 },
             { name: 'سارة علي', score: 95 },
@@ -15,46 +28,40 @@ export const SUBJECT_SCORES = {
         ]
     },
     'Biochemistry': {
-        allowedGroups: ['F'],
+        allowedHexIds: ['EF8B0393'],   // شخص واحد فقط
         scores: [
             { name: 'محمد', score: 88 },
             { name: 'خالد', score: 85 },
         ]
     },
     'Introduction to Computing': {
-        allowedGroups: ['F'],
+        allowedHexIds: [],   // الكل
         scores: []
     },
     'Business': {
-        allowedGroups: ['F'],
+        allowedHexIds: ['CA6FA0E6', '261008883'],   // شخصين
         scores: []
     },
 };
 
-// ── منطق الصلاحيات: يشوف المواد المسموح له فقط ──
-function getUserAllowedGroups() {
-    const hex = normalizeStaticHex(getStaticHexId());
-    const allowed = [];
-    for (const group in GROUP_ACCESS) {
-        const list = GROUP_ACCESS[group];
-        if (!Array.isArray(list) || list.length === 0) {
-            allowed.push(group);
-        } else if (list.map(normalizeStaticHex).includes(hex)) {
-            allowed.push(group);
-        }
-    }
-    return allowed;
-}
-
+// ── فحص صلاحية: هل HEX المستخدم الحالي داخل القائمة؟ ──
 export function isSubjectAllowed(subjectKey) {
     const subject = SUBJECT_SCORES[subjectKey];
     if (!subject) return false;
-    const g = subject.allowedGroups;
-    if (g === null || g === undefined || g === 'all') return true;
-    if (!Array.isArray(g) || g.length === 0) return true;
 
-    const userGroups = getUserAllowedGroups();
-    return g.some(group => userGroups.includes(group));
+    const list = subject.allowedHexIds;
+    if (list === null || list === undefined) return true;
+    if (!Array.isArray(list) || list.length === 0) return true;
+
+    let currentHex;
+    try { currentHex = normalizeStaticHex(getStaticHexId()); } catch (e) { return false; }
+    if (!currentHex) return false;
+
+    const normalizedList = list
+        .filter(Boolean)
+        .map(normalizeStaticHex);
+
+    return normalizedList.indexOf(currentHex) !== -1;
 }
 
 export function getVisibleSubjects() {
