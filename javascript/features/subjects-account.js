@@ -5,10 +5,10 @@ import { escapeHTML, getStaticHexId } from '../core/utils.js';
 import { api, login, logout, getToken } from './subjects-scores.js';
 
 const LEVEL_LABELS = {
+    private: 'Private - لا حد يشوف اسمى ولا عايز اشوف اسم حد',
     public: 'Public - العادي',
-    private: 'Private - محدش يشوف اسمي',
+    over: 'Over public - الكل يشوف اسمي حتى اللي مقدرش أشوف اسمه',
     friends: 'Friends - أصحابي بس',
-    over: 'Over public - الكل يشوف اسمي'
 };
 
 function ensureStyles() {
