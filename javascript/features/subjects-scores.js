@@ -11,13 +11,6 @@ import { getStaticHexId, normalizeStaticHex } from '../core/utils.js';
 //   - []            → مفتوح للكل
 //   - ['EF8B0393']  → شخص واحد فقط
 //   - ['EF8B0393','CA6FA0E6','261008883'] → مجموعة أشخاص
-//
-// ملاحظات:
-//   • HEX ممكن يكون 8 أو 9 خانات (بيتطبع تلقائياً)
-//   • حروف كبيرة أو صغيرة — مش مهمة
-//   • لو حابب تسمح برقم جامعي زي "261008883" اكتبه زي ما هو
-//     (7-9 أرقام) في القائمة وهيتعامل معاه كـ HEX تلقائياً
-// ═══════════════════════════════════════════════════════════
 export const SUBJECT_SCORES = {
     'Precalculus': {
         allowedHexIds: null,   // الكل
@@ -28,7 +21,7 @@ export const SUBJECT_SCORES = {
         ]
     },
     'Biochemistry': {
-        allowedHexIds: ['EF8B0393'],   // شخص واحد فقط
+        allowedHexIds: ['261008604'],   // شخص واحد فقط
         scores: [
             { name: 'محمد', score: 88 },
             { name: 'خالد', score: 85 },
