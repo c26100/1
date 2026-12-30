@@ -295,7 +295,7 @@ function drawSubjectBoard(listEl, statusEl) {
         listEl.innerHTML = scores.map((e, i) => {
             const rankClass = i < 3 ? `lb-rank-${i + 1}` : '';
             const cur = e.isMe ? 'lb-current' : '';
-            const label = e.hidden ? '🔒 مخفي' : escapeHTML(e.name);
+            const label = (e.hidden && !e.isMe) ? '🔒 مخفي' : escapeHTML(e.name);
             const subjectCount = isCombined && !e.hidden ? ` <span class="lb-subject-count">(${e.subjects} مواد)</span>` : '';
             return `<li class="live-lb-item ${rankClass} ${cur}" style="animation-delay:${Math.min(i * 20, 500)}ms">
                 <span class="live-lb-rank">${rankBadge(i)}</span>
@@ -317,7 +317,7 @@ function drawSubjectBoard(listEl, statusEl) {
         if (privacyBtn) {
             privacyBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
-                showAccountModal(_board.key, () => {
+showAccountModal(_board.key || _currentSubject, () => {
     if (_currentSubject) renderSubjectLeaderboard(listEl, _currentSubject, statusEl);
 });
             });

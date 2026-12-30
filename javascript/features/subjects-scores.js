@@ -1,11 +1,10 @@
 // ============================================
-// subjects-scores.js - الاتصال بسيرفر الدرجات (مفيش بيانات هنا)
+// subjects-scores.js - الاتصال بسيرفر الدرجات
 // ============================================
-// ✏️ حط هنا رابط الـ Worker
 export const SUBJECTS_API_URL = 'https://subjects-api.george-reda-nazir-b.workers.dev/';
-
 export const ALL_SUBJECTS_KEY = '__ALL__';
 const TOKEN_KEY = 'subjects_token';
+const API_TIMEOUT_MS = 8000;
 
 const num = v => (Number(v) > 0 ? Number(v) : 0);
 
@@ -32,16 +31,27 @@ function setToken(t) {
 
 export async function api(action, data = {}) {
     let res;
+    let controller = null;
+    let timer = null;
+    if (typeof AbortController !== 'undefined') {
+        controller = new AbortController();
+        timer = setTimeout(() => { try { controller.abort(); } catch (e) {} }, API_TIMEOUT_MS);
+    }
+
     try {
-        // POST دايماً عشان الـ Service Worker ما يخزنش الردود
         res = await fetch(SUBJECTS_API_URL, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ ...data, action, token: getToken() })
+            body: JSON.stringify({ ...data, action, token: getToken() }),
+            signal: controller ? controller.signal : undefined
         });
     } catch (e) {
+        if (timer) clearTimeout(timer);
+        if (e && e.name === 'AbortError') throw new Error('انتهت مهلة الاتصال بالسيرفر — جرب تاني');
         throw new Error('مفيش اتصال بالسيرفر');
     }
+    if (timer) clearTimeout(timer);
+
     const json = await res.json().catch(() => ({}));
     if (!res.ok) {
         if (res.status === 401 && action !== 'login') setToken('');
