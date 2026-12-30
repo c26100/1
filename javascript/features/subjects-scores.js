@@ -12,19 +12,34 @@ import { getStaticHexId, normalizeStaticHex } from '../core/utils.js';
 //   - ['EF8B0393']  → شخص واحد فقط
 //   - ['EF8B0393','CA6FA0E6','261008883'] → مجموعة أشخاص
 export const SUBJECT_SCORES = {
-    'Precalculus': {
-        allowedHexIds: null,   // الكل
+     'Biochemistry': {
+        allowedHexIds: ['261008604','261008984'],
         scores: [
-            { name: 'أحمد محمد', score: 98 },
-            { name: 'سارة علي', score: 95 },
-            { name: 'محمد عمر', score: 92 },
-        ]
-    },
-    'Biochemistry': {
-        allowedHexIds: ['261008604'],   // شخص واحد فقط
+            { name: 'سارة خالد محمود احمد', score: 57 },
+            { name: 'زينب ابراهيم محمد احمد', score: 57 },
+            { name: 'جورج رضا نظير بخيت', score: 55 },
+            { name: 'غدير عادل سيد ابراهيم احمد', score: 50 },
+            { name: 'عبد الرحمن هيثم عبده حسن', score: 36 },
+            { name: 'نور منصور محمد عبد الحفيظ', score: 36 },
+            { name: 'مريم محمد مصطفى عوض عثمان', score: 30 },
+            { name: 'عبد الله اسامه هلالي ابراهيم محمد', score: 25 },
+            { name: 'محمد محي الدين عبد الحفيظ احمد', score: 25 },
+            { name: 'كيرلس ميشيل سمير سليمان بياوي', score: 25 },
+        ]},
+'English': {
+        allowedHexIds: ['261008604','261008984'],
         scores: [
-            { name: 'محمد', score: 88 },
-            { name: 'خالد', score: 85 },
+            { name: 'زينب ابراهيم محمد احمد', score: 57.00 },
+            { name: 'سارة خالد محمود احمد', score: 56.50 },
+            { name: 'نور منصور محمد عبد الحفيظ', score: 53.00 },
+            { name: 'فاطمة طارق سليمان حسن', score: 52.00 },
+            { name: 'غدير عادل سيد ابراهيم احمد', score: 49.00 },
+            { name: 'محمود مصطفى حسن محمود', score: 39.50 },
+            { name: 'جورج رضا نظير بخيت', score: 38.25 },
+            { name: 'عبد الرحمن هيثم عبده حسن', score: 35.00 },
+            { name: 'كيرلس ميشيل سمير سليمان بياوي', score: 34.50 },
+            { name: 'مريم محمد مصطفى عوض عثمان', score: 34.50 },
+            { name: 'محمد محي الدين عبد الحفيظ احمد', score: 32.75 },
         ]
     },
     'Introduction to Computing': {
