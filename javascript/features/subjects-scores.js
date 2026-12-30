@@ -2,17 +2,13 @@
 // subjects-scores.js - درجات المواد (يدوي فقط)
 // ============================================
 import { getStaticHexId, normalizeStaticHex } from '../core/utils.js';
-
-// ═══════════════════════════════════════════════════════════
-// ✏️ عدّل هنا فقط
-// ─────────────────────────────────────────────────────────
 // allowedHexIds:
 //   - null          → مفتوح للكل
 //   - []            → مفتوح للكل
 //   - ['EF8B0393']  → شخص واحد فقط
 //   - ['EF8B0393','CA6FA0E6','261008883'] → مجموعة أشخاص
 export const SUBJECT_SCORES = {
-     'Biochemistry': {
+     'Precalculus': {
         allowedHexIds: ['261008604','261008984'],
         scores: [
             { name: 'سارة خالد محمود احمد', score: 57 },
@@ -26,7 +22,7 @@ export const SUBJECT_SCORES = {
             { name: 'محمد محي الدين عبد الحفيظ احمد', score: 25 },
             { name: 'كيرلس ميشيل سمير سليمان بياوي', score: 25 },
         ]},
-'English': {
+      'English': {
         allowedHexIds: ['261008604','261008984'],
         scores: [
             { name: 'زينب ابراهيم محمد احمد', score: 57.00 },
@@ -41,14 +37,6 @@ export const SUBJECT_SCORES = {
             { name: 'مريم محمد مصطفى عوض عثمان', score: 34.50 },
             { name: 'محمد محي الدين عبد الحفيظ احمد', score: 32.75 },
         ]
-    },
-    'Introduction to Computing': {
-        allowedHexIds: [],   // الكل
-        scores: []
-    },
-    'Business': {
-        allowedHexIds: ['CA6FA0E6', '261008883'],   // شخصين
-        scores: []
     },
 };
 
