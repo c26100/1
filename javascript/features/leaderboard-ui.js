@@ -2,15 +2,14 @@
 // leaderboard-ui.js - دوال عرض القوائم وتحديث الواجهة
 // ============================================
 
-import {
-    fetchTop5,
-    LeaderboardCache,
-    PersonalRecord,
-    getPendingScoreUpload,
-    flushPendingScore
-} from './leaderboard-core.js';
-import { escapeHTML } from '../core/utils.js';
+import {fetchTop5,LeaderboardCache,PersonalRecord,getPendingScoreUpload,flushPendingScore} from './leaderboard-core.js';
+import { escapeHTML, getDeviceId } from '../core/utils.js';
+import { getVisibleSubjects, getSubjectScores } from './subjects-scores.js';
+let _currentSubject = null;
 
+export function getCurrentLeaderboardSubject() {
+    return _currentSubject;
+}
 function isCurrentEntry(e, currentDeviceId) {
     if (!e || !currentDeviceId) return false;
     if (e.device_id === currentDeviceId) return true;
@@ -148,6 +147,12 @@ export function renderLeaderboardError(listEl, currentDeviceId, statusEl) {
 export async function loadLiveLeaderboard(listEl, currentDeviceId, statusEl = null, options = {}) {
     const { forceCloud = false } = options;
 
+    // ✅ لو في وضع مادة، اعرض درجات المادة بدل الجيم
+    if (_currentSubject) {
+        renderSubjectLeaderboard(listEl, _currentSubject, statusEl);
+        return;
+    }
+
     if (!forceCloud) {
         const cached = LeaderboardCache.loadStale();
         if (cached !== null) {
@@ -155,37 +160,7 @@ export async function loadLiveLeaderboard(listEl, currentDeviceId, statusEl = nu
             return;
         }
     }
-
-    if (statusEl) {
-        statusEl.textContent = forceCloud ? '⏳ جاري تحديث الكاش...' : '⏳ جاري التحميل...';
-        statusEl.className = 'live-lb-status';
-    }
-
-    if (forceCloud) {
-        try {
-            if (getPendingScoreUpload() && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
-                await flushPendingScore();
-            }
-        } catch (e) {}
-    }
-
-    try {
-        const result = await fetchTop5(true);
-        const data = result && Array.isArray(result.data) ? result.data : [];
-        const fromCache = !!(result && result.fromCache);
-        const source = (result && result.source) || '';
-
-        if (source === 'error') {
-            renderLeaderboardError(listEl, currentDeviceId, statusEl);
-            return;
-        }
-
-        renderLiveLeaderboard(listEl, data, currentDeviceId, fromCache, statusEl, source);
-    } catch (e) {
-        renderLeaderboardError(listEl, currentDeviceId, statusEl);
-    }
 }
-
 export function refreshPersonalRecordUI(elementId = 'personalRecordValue') {
     const el = document.getElementById(elementId);
     if (el) el.textContent = PersonalRecord.get();
@@ -226,4 +201,139 @@ function mergeLeaderboardEntries(entries = []) {
     }
 
     return Array.from(map.values()).sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0));
+}
+// ════════════════════════════════════════════════════
+// 🆕 لوحة صدارة المواد (يدوي)
+// ════════════════════════════════════════════════════
+
+export function renderSubjectLeaderboard(listEl, subjectKey, statusEl = null) {
+    if (!listEl) return;
+    const scores = getSubjectScores(subjectKey);
+
+    if (!scores.length) {
+        listEl.innerHTML = `<li class="live-lb-empty">لا توجد درجات لهذه المادة بعد 📚</li>`;
+    } else {
+        listEl.innerHTML = scores.map((e, i) => {
+            const rankClass = i < 3 ? `lb-rank-${i + 1}` : '';
+            return `<li class="live-lb-item ${rankClass}" style="animation-delay:${Math.min(i * 20, 500)}ms">
+                <span class="live-lb-rank">${rankBadge(i)}</span>
+                <span class="live-lb-name">${escapeHTML(e.name)}</span>
+                <span class="live-lb-score">${escapeHTML(e.score)} ⭐</span>
+            </li>`;
+        }).join('');
+    }
+
+    if (statusEl) {
+        statusEl.textContent = `📚 ${scores.length} طالب`;
+        statusEl.className = 'live-lb-status loaded';
+    }
+}
+
+function selectSubject(subjectKey) {
+    _currentSubject = subjectKey || null;
+
+    const titleText = document.getElementById('live-lb-title-text');
+    if (titleText) {
+        titleText.textContent = _currentSubject
+            ? `📚 ${_currentSubject}`
+            : '🏆 أفضل 50 لاعبين';
+    }
+
+    const listEl = document.getElementById('liveLeaderboardList');
+    const statusEl = document.getElementById('liveLeaderboardStatus');
+    const deviceId = getDeviceId();
+    if (listEl) {
+        loadLiveLeaderboard(listEl, deviceId, statusEl).catch(() => {});
+    }
+}
+
+export function showSubjectPickerModal() {
+    const existing = document.getElementById('subject-picker-modal');
+    if (existing) existing.remove();
+
+    if (!document.getElementById('subject-picker-style')) {
+        const st = document.createElement('style');
+        st.id = 'subject-picker-style';
+        st.textContent = `
+            @keyframes spmPop { from{opacity:0;transform:scale(.92) translateY(8px)} to{opacity:1;transform:scale(1) translateY(0)} }
+            .spm-overlay { position:fixed; inset:0; z-index:999999; background:rgba(0,0,0,0.78); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); display:flex; align-items:center; justify-content:center; padding:18px; direction:rtl; font-family:'Segoe UI',Tahoma,sans-serif; }
+            .spm-box { width:100%; max-width:400px; background:linear-gradient(165deg,#22252a 0%,#141518 100%); border:1px solid rgba(255,204,0,0.35); border-radius:22px; padding:20px 18px 16px; color:#fff; box-shadow:0 25px 70px rgba(0,0,0,0.85); animation:spmPop .22s cubic-bezier(.2,.9,.3,1.2); }
+            .spm-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid rgba(255,204,0,0.25); }
+            .spm-header h3 { margin:0; font-size:16px; color:#ffcc00; font-weight:800; }
+            .spm-close { background:rgba(255,255,255,0.06); border:0; color:#bbb; width:32px; height:32px; border-radius:50%; cursor:pointer; font-size:15px; display:inline-flex; align-items:center; justify-content:center; }
+            .spm-close:hover { background:rgba(255,255,255,0.12); color:#fff; }
+            .spm-list { display:flex; flex-direction:column; gap:8px; max-height:50vh; overflow-y:auto; }
+            .spm-item { padding:14px 16px; border-radius:12px; border:1px solid rgba(255,255,255,0.1); background:rgba(255,255,255,0.04); color:#fff; font-weight:700; font-size:14px; cursor:pointer; font-family:inherit; text-align:right; transition:all 0.15s ease; display:flex; justify-content:space-between; align-items:center; }
+            .spm-item:hover { background:rgba(255,204,0,0.15); border-color:#ffcc00; transform:translateX(-2px); }
+            .spm-item.current { background:rgba(255,204,0,0.2); border-color:#ffcc00; }
+            .spm-item-icon { font-size:16px; }
+            .spm-back { width:100%; padding:12px; border-radius:12px; border:1px solid rgba(255,255,255,0.15); background:rgba(255,255,255,0.06); color:#ccc; font-weight:700; font-size:13px; cursor:pointer; font-family:inherit; margin-top:12px; transition:all 0.15s ease; }
+            .spm-back:hover { background:rgba(255,255,255,0.12); color:#fff; }
+            .spm-empty { text-align:center; color:#888; padding:20px; font-size:13px; }
+        `;
+        document.head.appendChild(st);
+    }
+
+    const overlay = document.createElement('div');
+    overlay.id = 'subject-picker-modal';
+    overlay.className = 'spm-overlay';
+
+    const visible = getVisibleSubjects();
+
+    const itemsHtml = visible.length
+        ? visible.map(s => `<button type="button" class="spm-item${s === _currentSubject ? ' current' : ''}" data-subject="${escapeHTML(s)}">
+                <span>${escapeHTML(s)}</span>
+                <span class="spm-item-icon">📚</span>
+            </button>`).join('')
+        : `<div class="spm-empty">لا توجد مواد متاحة لك حالياً</div>`;
+
+    const backBtnHtml = _currentSubject
+        ? `<button type="button" class="spm-back" data-back-game>↩ رجوع للعبة</button>`
+        : '';
+
+    const box = document.createElement('div');
+    box.className = 'spm-box';
+    box.innerHTML = `
+        <div class="spm-header">
+            <h3>📚 اختر مادة</h3>
+            <button type="button" class="spm-close" data-close>✖</button>
+        </div>
+        <div class="spm-list">${itemsHtml}</div>
+        ${backBtnHtml}
+    `;
+
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+
+    const close = () => overlay.remove();
+
+    box.querySelectorAll('[data-close]').forEach(el => el.addEventListener('click', close));
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+
+    box.querySelectorAll('[data-subject]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            close();
+            selectSubject(btn.dataset.subject);
+        });
+    });
+
+    const backBtn = box.querySelector('[data-back-game]');
+    if (backBtn) {
+        backBtn.addEventListener('click', () => {
+            close();
+            selectSubject(null);
+        });
+    }
+}
+
+let _subjectPickerWired = false;
+export function wireSubjectPickerButton() {
+    if (_subjectPickerWired) return;
+    const btn = document.getElementById('live-lb-title-btn');
+    if (!btn) return;
+    _subjectPickerWired = true;
+    btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        showSubjectPickerModal();
+    });
 }

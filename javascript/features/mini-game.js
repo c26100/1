@@ -3,12 +3,12 @@
 // ============================================
 
 import { PersonalRecord, sendScoreToServer, LeaderboardCache } from './leaderboard-core.js';
-import {
-    renderLeaderboard,
+import {renderLeaderboard,
     renderLiveLeaderboard,
     renderLeaderboardError,
     loadLiveLeaderboard,
-    refreshPersonalRecordUI
+    refreshPersonalRecordUI,
+    wireSubjectPickerButton
 } from './leaderboard-ui.js';
 import { getPlayerName, getDeviceId } from '../core/utils.js';
 
