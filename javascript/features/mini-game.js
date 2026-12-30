@@ -3,12 +3,14 @@
 // ============================================
 
 import { PersonalRecord, sendScoreToServer, LeaderboardCache } from './leaderboard-core.js';
-import {renderLeaderboard,
+import {
+    renderLeaderboard,
     renderLiveLeaderboard,
     renderLeaderboardError,
     loadLiveLeaderboard,
     refreshPersonalRecordUI,
-    wireSubjectPickerButton
+    wireSubjectPickerButton,
+    wireWeightPickerButton
 } from './leaderboard-ui.js';
 import { getPlayerName, getDeviceId } from '../core/utils.js';
 
@@ -35,6 +37,7 @@ export function initializeMiniGame() {
 
     if (!gameContainer || !runner) return;
 wireSubjectPickerButton();
+wireWeightPickerButton();
     const lanes = [20, 50, 80];
     const START_HEARTS = 3;
 

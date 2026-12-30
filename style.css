@@ -1115,6 +1115,14 @@ body:not(.search-is-open) #js-toggle-container { display: none !important; }
 /* ============================================
    🆕 زر اختيار المادة في شاشة اللعبة
    ============================================ */
+/* 🆕 زر اختيار المادة في شاشة اللعبة */
+.live-lb-header-left {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
 .live-lb-title-btn {
     display: inline-flex;
     align-items: center;
@@ -1142,12 +1150,60 @@ body:not(.search-is-open) #js-toggle-container { display: none !important; }
     transform: translateY(0) scale(0.97);
 }
 
+/* 🆕 زر المدى */
+.live-lb-weight-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: rgba(255, 204, 0, 0.12);
+    border: 1px solid rgba(255, 204, 0, 0.4);
+    color: #ffcc00;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 6px 10px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+}
+
+.live-lb-weight-btn:hover {
+    background: rgba(255, 204, 0, 0.25);
+    border-color: #ffcc00;
+    transform: translateY(-1px);
+}
+
+.live-lb-weight-btn:active {
+    transform: translateY(0) scale(0.97);
+}
+
 .live-lb-title-arrow {
     font-size: 11px;
     opacity: 0.7;
     transition: transform 0.2s ease;
 }
 
-.live-lb-title-btn:hover .live-lb-title-arrow {
+.live-lb-title-btn:hover .live-lb-title-arrow,
+.live-lb-weight-btn:hover .live-lb-title-arrow {
     transform: translateY(1px);
+}
+
+/* عداد المواد في وضع "جميع المواد" */
+.lb-subject-count {
+    font-size: 11px;
+    color: rgba(255, 204, 0, 0.75);
+    font-weight: 400;
+    margin-right: 4px;
+}
+
+@media (max-width: 480px) {
+    .live-lb-title-btn {
+        font-size: 12px;
+        padding: 5px 8px;
+    }
+    .live-lb-weight-btn {
+        font-size: 11px;
+        padding: 5px 8px;
+    }
 }
