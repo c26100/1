@@ -162,7 +162,6 @@ export function renderLeaderboardError(listEl, currentDeviceId, statusEl) {
 export async function loadLiveLeaderboard(listEl, currentDeviceId, statusEl = null, options = {}) {
     const { forceCloud = false } = options;
 
-    // ✅ وضع المادة — اعرض درجات المادة بدل الجيم
     if (_currentSubject) {
         renderSubjectLeaderboard(listEl, _currentSubject, statusEl);
         return;
@@ -250,7 +249,7 @@ function mergeLeaderboardEntries(entries = []) {
 }
 
 // ════════════════════════════════════════════════════
-// 🆕 لوحة صدارة المواد (يدوي)
+// 🆕 لوحة صدارة المواد
 // ════════════════════════════════════════════════════
 
 export async function renderSubjectLeaderboard(listEl, subjectKey, statusEl = null) {
@@ -296,7 +295,7 @@ function drawSubjectBoard(listEl, statusEl) {
             const rankClass = i < 3 ? `lb-rank-${i + 1}` : '';
             const cur = e.isMe ? 'lb-current' : '';
             const label = (e.hidden && !e.isMe) ? '🔒 مخفي' : escapeHTML(e.name);
-            const subjectCount = isCombined && !e.hidden ? ` <span class="lb-subject-count">(${e.subjects} مواد)</span>` : '';
+            const subjectCount = isCombined && !e.hidden && !e.isMe ? ` <span class="lb-subject-count">(${e.subjects} مواد)</span>` : '';
             return `<li class="live-lb-item ${rankClass} ${cur}" style="animation-delay:${Math.min(i * 20, 500)}ms">
                 <span class="live-lb-rank">${rankBadge(i)}</span>
                 <span class="live-lb-name">${label}${subjectCount}</span>
@@ -317,9 +316,9 @@ function drawSubjectBoard(listEl, statusEl) {
         if (privacyBtn) {
             privacyBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
-showAccountModal(_board.key || _currentSubject, () => {
-    if (_currentSubject) renderSubjectLeaderboard(listEl, _currentSubject, statusEl);
-});
+                showAccountModal(_board.key || _currentSubject, () => {
+                    if (_currentSubject) renderSubjectLeaderboard(listEl, _currentSubject, statusEl);
+                });
             });
         }
     }
@@ -431,7 +430,6 @@ export async function showSubjectPickerModal() {
         box.querySelector('[data-open-login]')?.addEventListener('click', () => {
             close();
             showAccountModal('', () => {
-                // بعد تسجيل الدخول أو الإغلاق، نرجع نفتح قائمة المواد
                 showSubjectPickerModal();
             });
         });

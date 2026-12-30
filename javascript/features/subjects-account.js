@@ -152,7 +152,6 @@ export function showAccountModal(subject = '', onClose = () => {}) {
         content.querySelector('[data-close]').onclick = close;
         content.querySelector('[data-logout]').onclick = async () => { await logout(); close(); };
 
-        // ✅ تغيير الخصوصية: بدون re-render كامل
         content.querySelectorAll('[data-privacy]').forEach(el => {
             el.dataset.prev = el.value;
             el.onchange = async () => {
@@ -174,7 +173,6 @@ export function showAccountModal(subject = '', onClose = () => {}) {
             };
         });
 
-        // ✅ قبول/رفض/حذف: re-render مع حفظ البحث
         content.querySelectorAll('[data-action]').forEach(el => {
             el.onclick = async () => {
                 if (busy) return;
@@ -197,7 +195,6 @@ export function showAccountModal(subject = '', onClose = () => {}) {
             };
         });
 
-        // ✅ بحث بالاسم + كيبورد + isMe
         content.querySelectorAll('.sac-friend-search').forEach(wrap => {
             const subjectKey = wrap.dataset.subject;
             const input = wrap.querySelector('input');
