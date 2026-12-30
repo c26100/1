@@ -24,6 +24,27 @@ function ensureStyles() {
         .sac-box button { padding:9px 14px; border-radius:10px; border:1px solid rgba(255,204,0,.5); background:rgba(255,204,0,.12); color:#fff; font-family:inherit; font-weight:700; cursor:pointer; }
         .sac-row { display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px; }
         .sac-error { color:#ff7b7b; min-height:18px; margin:6px 0; }
+        .sac-friend-search { margin-bottom:8px; position:relative; }
+        .sac-friend-search input { margin-bottom:0 !important; }
+        .sac-suggestions {
+            display:none; margin-top:6px;
+            background:#25272c; border:1px solid rgba(255,255,255,.15);
+            border-radius:10px; overflow:hidden;
+            max-height:180px; overflow-y:auto;
+        }
+        .sac-sugg-item {
+            display:flex; justify-content:space-between; align-items:center;
+            width:100%; padding:10px 12px; border:0;
+            border-bottom:1px solid rgba(255,255,255,.06);
+            background:transparent; color:#fff; cursor:pointer;
+            text-align:right; font-family:inherit; font-size:13px;
+        }
+        .sac-sugg-item:hover { background:rgba(255,204,0,.12); }
+        .sac-sugg-item.active { background:rgba(255,204,0,.2); }
+        .sac-sugg-item:last-child { border-bottom:0; }
+        .sac-sugg-name { font-weight:700; }
+        .sac-sugg-hex { font-family:monospace; font-size:11px; color:#888; direction:ltr; }
+        .sac-sugg-empty { padding:12px; text-align:center; color:#888; font-size:12px; }
     `;
     document.head.appendChild(st);
 }
@@ -73,7 +94,8 @@ export function showAccountModal(onClose = () => {}) {
     function person(subject, p, buttons) {
         const label = p.name ? `${p.name} (${p.hex})` : p.hex;
         const actions = buttons.map(([action, text]) =>
-            `<button data-action="${action}" data-subject="${escapeHTML(subject)}" data-hex="${escapeHTML(p.hex)}">${text}</button>`).join(' ');
+            `<button data-action="${action}" data-subject="${escapeHTML(subject)}" data-hex="${escapeHTML(p.hex)}">${text}</button>`
+        ).join(' ');
         return `<div class="sac-row"><span>${escapeHTML(label)}</span><span>${actions}</span></div>`;
     }
 
@@ -87,9 +109,9 @@ export function showAccountModal(onClose = () => {}) {
             ${s.incoming.map(p => person(s.subject, p, [['addFriend', 'قبول'], ['removeFriend', 'رفض']])).join('')}
             ${s.friends.map(p => person(s.subject, p, [['removeFriend', 'حذف']])).join('')}
             ${s.outgoing.map(p => person(s.subject, p, [['removeFriend', 'إلغاء الطلب']])).join('')}
-            <div class="sac-row">
-                <input data-friend="${escapeHTML(s.subject)}" placeholder="HEX صاحبك">
-                <button data-add="${escapeHTML(s.subject)}">إضافة</button>
+            <div class="sac-friend-search" data-subject="${escapeHTML(s.subject)}">
+                <input data-friend-input placeholder="🔍 ابحث بالاسم الحقيقي..." autocomplete="off">
+                <div class="sac-suggestions"></div>
             </div>`).join('');
 
         box.innerHTML = `
@@ -106,10 +128,105 @@ export function showAccountModal(onClose = () => {}) {
         box.querySelectorAll('[data-action]').forEach(el => {
             el.onclick = () => refresh(el.dataset.action, { subject: el.dataset.subject, hex: el.dataset.hex });
         });
-        box.querySelectorAll('[data-add]').forEach(el => {
-            el.onclick = () => {
-                const input = [...box.querySelectorAll('[data-friend]')].find(i => i.dataset.friend === el.dataset.add);
-                if (input.value.trim()) refresh('addFriend', { subject: el.dataset.add, hex: input.value });
+
+        // ✅ بحث بالاسم + اقتراحات فورية + كيبورد + تحميل
+        box.querySelectorAll('.sac-friend-search').forEach(wrap => {
+            const subject = wrap.dataset.subject;
+            const input = wrap.querySelector('input');
+            const sugg = wrap.querySelector('.sac-suggestions');
+            let timer = null;
+            let currentItems = [];
+            let activeIdx = -1;
+            let lastQuery = '';
+
+            const hideSugg = () => {
+                sugg.style.display = 'none';
+                sugg.innerHTML = '';
+                currentItems = [];
+                activeIdx = -1;
+            };
+
+            const highlight = () => {
+                sugg.querySelectorAll('.sac-sugg-item').forEach((el, i) => {
+                    el.classList.toggle('active', i === activeIdx);
+                });
+            };
+
+            const pickItem = (hex) => {
+                hideSugg();
+                input.value = '';
+                lastQuery = '';
+                refresh('addFriend', { subject, hex });
+            };
+
+            const doSearch = async () => {
+                const raw = input.value.trim();
+                if (raw.length < 2) { hideSugg(); return; }
+                if (raw === lastQuery) return;
+                lastQuery = raw;
+
+                sugg.innerHTML = '<div class="sac-sugg-empty">⏳ جاري البحث...</div>';
+                sugg.style.display = 'block';
+
+                try {
+                    const { students } = await api('searchStudents', { subject, query: raw });
+                    // لو المستخدم غيّر النص أثناء الطلب، اتجاهل النتيجة القديمة
+                    if (input.value.trim() !== raw) return;
+
+                    if (!students || !students.length) {
+                        sugg.innerHTML = '<div class="sac-sugg-empty">لا توجد نتائج مطابقة</div>';
+                        currentItems = [];
+                        return;
+                    }
+                    currentItems = students;
+                    activeIdx = -1;
+                    sugg.innerHTML = students.map((st, i) =>
+                        `<button type="button" class="sac-sugg-item" data-hex="${escapeHTML(st.hex)}" data-idx="${i}">
+                            <span class="sac-sugg-name">${escapeHTML(st.name)}</span>
+                            <span class="sac-sugg-hex">${escapeHTML(st.hex)}</span>
+                        </button>`
+                    ).join('');
+
+                    sugg.querySelectorAll('.sac-sugg-item').forEach(btn => {
+                        btn.onmousedown = (e) => e.preventDefault();
+                        btn.onclick = () => pickItem(btn.dataset.hex);
+                        btn.onmouseenter = () => {
+                            activeIdx = Number(btn.dataset.idx);
+                            highlight();
+                        };
+                    });
+                } catch (err) {
+                    sugg.innerHTML = `<div class="sac-sugg-empty">${escapeHTML(err.message)}</div>`;
+                    currentItems = [];
+                }
+            };
+
+            input.oninput = () => {
+                clearTimeout(timer);
+                timer = setTimeout(doSearch, 250);
+            };
+            input.onfocus = () => {
+                if (input.value.trim().length >= 2) doSearch();
+            };
+            input.onblur = () => {
+                setTimeout(hideSugg, 200);
+            };
+            input.onkeydown = (e) => {
+                if (sugg.style.display !== 'block' || !currentItems.length) return;
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    activeIdx = (activeIdx + 1) % currentItems.length;
+                    highlight();
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    activeIdx = (activeIdx - 1 + currentItems.length) % currentItems.length;
+                    highlight();
+                } else if (e.key === 'Enter' && activeIdx >= 0) {
+                    e.preventDefault();
+                    pickItem(currentItems[activeIdx].hex);
+                } else if (e.key === 'Escape') {
+                    hideSugg();
+                }
             };
         });
     }
