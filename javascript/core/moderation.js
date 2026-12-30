@@ -18,13 +18,8 @@ export const PROFANITY_LIST = [
     'كلب', 'حمار', 'غبي', 'تافه', 'يلعن', 'لعنه','احا', 'طيز','تيز','tez '
 ];
 
-export const BANNED_HEX_IDS = [
-    // '0' + '707AECFC',
-];
-
-export const BANNED_DEVICE_IDS = [
-    // 'a1b2c3d4e5f6g7h8',
-];
+export const BANNED_HEX_IDS = [];
+export const BANNED_DEVICE_IDS = [];
 
 function squash(text) {
     return normalizeArabic(text).replace(/[\s\-_.,!?*0-9]/g, '');
@@ -32,12 +27,36 @@ function squash(text) {
 
 const _normBad = PROFANITY_LIST.map(w => squash(w)).filter(Boolean);
 
+// ✅ فحص word boundaries للكلمات الإنجليزية (يمنع "dictionary" → "dick")
+function _matchesAsWord(haystack, word) {
+    let idx = 0;
+    while ((idx = haystack.indexOf(word, idx)) !== -1) {
+        const before = idx === 0 ? '' : haystack[idx - 1];
+        const after = idx + word.length >= haystack.length ? '' : haystack[idx + word.length];
+        const beforeOk = before === '' || !/[a-z0-9]/.test(before);
+        const afterOk = after === '' || !/[a-z0-9]/.test(after);
+        if (beforeOk && afterOk) return true;
+        idx += word.length;
+    }
+    return false;
+}
+
 export function hasProfanity(name) {
     if (!name) return false;
     const s = squash(name);
     if (!s) return false;
+
     for (let i = 0; i < _normBad.length; i++) {
-        if (s.indexOf(_normBad[i]) !== -1) return true;
+        const w = _normBad[i];
+        if (!w) continue;
+
+        // كلمة إنجليزية (a-z فقط) → word boundaries
+        if (/^[a-z]+$/.test(w)) {
+            if (_matchesAsWord(s, w)) return true;
+        } else {
+            // عربي أو مختلط → substring match
+            if (s.indexOf(w) !== -1) return true;
+        }
     }
     return false;
 }
@@ -67,7 +86,6 @@ export function isCurrentUserBanned() {
     return isBannedHex(getCurrentHex()) || isBannedDevice(getCurrentDeviceId());
 }
 
-// ✅ HEX fallback للعرض (9 chars)
 export function getHexFallback(entry) {
     if (!entry) return 'UNKNOWN';
     if (entry.staticHex) return normalizeStaticHex(entry.staticHex);
@@ -75,7 +93,6 @@ export function getHexFallback(entry) {
     return dev ? String(dev).slice(0, 9).toUpperCase() : 'UNKNOWN';
 }
 
-// ✅ بدل حذف اللاعب → استبدال الاسم بالـ HEX
 export function filterLeaderboard(entries) {
     if (!Array.isArray(entries)) return entries;
     const result = [];
@@ -84,25 +101,26 @@ export function filterLeaderboard(entries) {
         if (!e) continue;
         if (isBannedDevice(e.device_id) || isBannedHex(e.staticHex)) continue;
 
-        let rawName = (typeof e.name === 'string') ? e.name.trim() : '';
-        let staticHex = normalizeStaticHex(e.staticHex || '');
+        // ✅ نسخة جديدة (immutable) بدل mutation
+        const entry = { ...e };
+        let rawName = (typeof entry.name === 'string') ? entry.name.trim() : '';
+        let staticHex = normalizeStaticHex(entry.staticHex || '');
 
-        // ✅ سجلات قديمة: الاسم كان HEX 8 حروف ومفيش staticHex
         if (!staticHex && /^[0-9a-f]{8}$/i.test(rawName)) {
             staticHex = normalizeStaticHex(rawName);
             rawName = '';
         }
         if (rawName === 'Unknown') rawName = '';
 
-        e.name = rawName;
-        e.staticHex = staticHex;
+        entry.name = rawName;
+        entry.staticHex = staticHex;
 
-        if (e.name && hasProfanity(e.name)) {
-            e.name = '';
-            e.sanitized = true;
+        if (entry.name && hasProfanity(entry.name)) {
+            entry.name = '';
+            entry.sanitized = true;
         }
 
-        result.push(e);
+        result.push(entry);
     }
     return result;
 }
