@@ -8,7 +8,7 @@ E:["EF8B0393"],
 F:["261008604","261008984"
    ,"28FE38D6","5FB02C93","7224835A","70826B05",
              "028FE38D6","05FB02C93","F259F4D6A","070826B05"],
-//    me.       sara.      Kero       mohamed.   abood
+//    me.       sara.      Kero       Dawod.   abood
 G:["EF8B0393"],
 H:["EF8B0393"],
 };
