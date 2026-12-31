@@ -10,6 +10,8 @@ import { verifyOnline, isOnlineNow, onNetworkChange } from '../core/network.js';
 import { PersonalRecord, LeaderboardCache, queueScoreUpload } from '../features/leaderboard-core.js';
 import { loadLiveLeaderboard } from '../features/leaderboard-ui.js';
 import { hasProfanity, isCurrentUserBanned } from '../core/moderation.js';
+import { getLoginHex, getToken } from '../features/subjects-scores.js';
+import { showAccountModal } from '../features/subjects-account.js';
 
 const WHATSAPP_NUMBER = '201556081322'; // 01556081322
 
@@ -39,7 +41,51 @@ async function copyTextToClipboard(text) {
     }
 }
 
-// ✅ مودال المجموعة المقفلة — تصميم احترافي + زر واتساب
+// ✅ تحويل staticHex بشكل دائم إلى HEX الحساب المسجل
+async function applyHexPermanently(newHexRaw, groupLetter) {
+    const newHex = normalizeStaticHex(newHexRaw);
+    if (!newHex || newHex.length < 8) {
+        alert('⚠️ HEX غير صحيح');
+        return;
+    }
+
+    const rawList = Array.isArray(GROUP_ACCESS[groupLetter]) ? GROUP_ACCESS[groupLetter] : [];
+    const allowedList = rawList.filter(Boolean).map(normalizeStaticHex);
+    const stillLocked = allowedList.length > 0 && allowedList.indexOf(newHex) === -1;
+
+    if (stillLocked) {
+        const ok = confirm(
+            `✅ تم تسجيل الدخول بنجاح\n` +
+            `لكن الـ HEX (${newHex}) لسه مش مسموح بيه في المجموعة ${groupLetter}.\n\n` +
+            `هل تحفظه كـ HEX دائم برضه؟ (ممكن ترسله للمسؤول بعد كده)`
+        );
+        if (!ok) return;
+    }
+
+    try {
+        localStorage.setItem('static_hex_id', newHex);
+        // مهم جداً: مسح hex_lock_key القديم عشان syncHexOverride مايرجعش الـ HEX القديم
+        localStorage.removeItem('hex_lock_key');
+    } catch (e) {}
+
+    try {
+        const cloud = await import('../features/leaderboard-cloud.js');
+        if (cloud && typeof cloud.syncHexOverride === 'function') {
+            await cloud.syncHexOverride(newHex);
+        }
+    } catch (e) {
+        console.warn('⚠️ تعذر مزامنة hexLock:', e);
+    }
+
+    alert(stillLocked
+        ? `✅ تم حفظ الـ HEX (${newHex}) بشكل دائم.\nلسه محتاج تفعيل المجموعة ${groupLetter} من المسؤول على واتساب.`
+        : `✅ تم تحويل الـ HEX إلى (${newHex}) وتفعيل المجموعة ${groupLetter}!\nهيتم إعادة تشغيل الصفحة الآن.`
+    );
+
+    window.location.reload();
+}
+
+// ✅ مودال المجموعة المقفلة — تصميم احترافي + زر واتساب + زر تسجيل الدخول
 export function showLockedGroupModal(hex, groupLetter = '') {
     // ✅ تطبيع HEX (8 → 9 chars)
     const cleanHex = normalizeStaticHex(hex || '');
@@ -95,6 +141,27 @@ export function showLockedGroupModal(hex, groupLetter = '') {
             .lgm-wa-btn:active {
                 transform: scale(.98);
             }
+            .lgm-login-btn {
+                transition: transform .15s ease, background .2s ease, border-color .2s ease;
+            }
+            .lgm-login-btn:hover {
+                background: rgba(255,204,0,0.2) !important;
+                border-color: #ffcc00 !important;
+                transform: translateY(-1px);
+            }
+            .lgm-login-btn:active {
+                transform: scale(.98);
+            }
+            .lgm-use-account-btn {
+                transition: transform .15s ease, filter .2s ease;
+            }
+            .lgm-use-account-btn:hover {
+                filter: brightness(1.05);
+                transform: translateY(-1px);
+            }
+            .lgm-use-account-btn:active {
+                transform: scale(.98);
+            }
             .lgm-hex-box {
                 cursor: pointer;
                 transition: border-color .2s ease, background .2s ease;
@@ -112,6 +179,84 @@ export function showLockedGroupModal(hex, groupLetter = '') {
             }
         `;
         document.head.appendChild(st);
+    }
+
+    let loginHex = '';
+    try { loginHex = normalizeStaticHex(getLoginHex() || ''); } catch (e) {}
+
+    const hasLoggedInHex = !!loginHex;
+    const isSameHex = hasLoggedInHex && loginHex === cleanHex;
+
+    let loginSectionHtml = '';
+    if (hasLoggedInHex && !isSameHex) {
+        loginSectionHtml = `
+            <div style="
+                background:rgba(255,255,255,0.04);
+                border:1px solid rgba(255,255,255,0.1);
+                border-radius:14px;padding:12px;margin-bottom:12px;
+                text-align:right;
+            ">
+                <div style="font-size:12px;color:#9aa0a6;margin-bottom:6px;">
+                    حسابك المسجل دخوله:
+                    <b style="color:#ffcc00;direction:ltr;display:inline-block;">${escapeHTML(loginHex)}</b>
+                </div>
+                <button id="locked-use-account-btn" class="lgm-use-account-btn" type="button" style="
+                    width:100%;padding:12px 14px;border-radius:11px;
+                    border:1px solid rgba(37,211,102,0.6);
+                    background:linear-gradient(135deg,#25D366 0%,#1ebe5d 100%);
+                    color:#04260f;font-weight:800;font-size:13.5px;cursor:pointer;
+                    font-family:inherit;margin-bottom:8px;
+                ">✅ استخدام HEX الحساب (${escapeHTML(loginHex)}) كـ HEX دائم</button>
+                <button id="locked-switch-account-btn" class="lgm-login-btn" type="button" style="
+                    width:100%;padding:10px 12px;border-radius:11px;
+                    border:1px solid rgba(255,204,0,0.45);
+                    background:rgba(255,204,0,0.1);
+                    color:#ffcc00;font-weight:700;font-size:12.5px;cursor:pointer;
+                    font-family:inherit;
+                ">🔑 تسجيل الدخول بحساب آخر</button>
+            </div>
+        `;
+    } else if (isSameHex) {
+        loginSectionHtml = `
+            <div style="
+                background:rgba(37,211,102,0.08);
+                border:1px solid rgba(37,211,102,0.3);
+                border-radius:14px;padding:11px 12px;margin-bottom:12px;
+                text-align:right;
+            ">
+                <div style="font-size:12px;color:#a5d6a7;margin-bottom:8px;">
+                    ✅ أنت مسجل دخول بالفعل بهذا الـ HEX
+                </div>
+                <button id="locked-switch-account-btn" class="lgm-login-btn" type="button" style="
+                    width:100%;padding:10px 12px;border-radius:11px;
+                    border:1px solid rgba(255,204,0,0.45);
+                    background:rgba(255,204,0,0.1);
+                    color:#ffcc00;font-weight:700;font-size:12.5px;cursor:pointer;
+                    font-family:inherit;
+                ">🔑 تسجيل الدخول بحساب آخر</button>
+            </div>
+        `;
+    } else {
+        loginSectionHtml = `
+            <div style="
+                background:rgba(255,255,255,0.04);
+                border:1px solid rgba(255,255,255,0.1);
+                border-radius:14px;padding:12px;margin-bottom:12px;
+                text-align:right;
+            ">
+                <div style="font-size:12px;color:#9aa0a6;line-height:1.6;margin-bottom:8px;">
+                    عندك حساب طالب (HEX + كود)؟<br>
+                    سجل دخولك وهيتحول الـ HEX الدائم بتاعك لـ HEX الحساب تلقائياً.
+                </div>
+                <button id="locked-login-btn" class="lgm-login-btn" type="button" style="
+                    width:100%;padding:12px 14px;border-radius:11px;
+                    border:1px solid rgba(255,204,0,0.5);
+                    background:rgba(255,204,0,0.12);
+                    color:#ffcc00;font-weight:800;font-size:13.5px;cursor:pointer;
+                    font-family:inherit;
+                ">🔑 تسجيل الدخول (HEX + الكود)</button>
+            </div>
+        `;
     }
 
     box.innerHTML = `
@@ -132,7 +277,7 @@ export function showLockedGroupModal(hex, groupLetter = '') {
         <div style="font-size:19px;font-weight:800;color:#fff;margin-bottom:6px;">
             المجموعة ${groupLetter} مقفلة 🔒
         </div>
-        <div style="font-size:13px;color:#9aa0a6;line-height:1.6;margin-bottom:18px;">
+        <div style="font-size:13px;color:#9aa0a6;line-height:1.6;margin-bottom:14px;">
             ابعت رقم الـ HEX للمسؤول على واتساب لتفعيل المجموعة
         </div>
 
@@ -143,7 +288,7 @@ export function showLockedGroupModal(hex, groupLetter = '') {
         <div id="locked-hex-box" class="lgm-hex-box" role="button" tabindex="0" style="
             display:flex;align-items:center;justify-content:space-between;
             background:#0f1012;border:1px solid rgba(255,255,255,0.12);
-            border-radius:14px;padding:13px 15px;margin-bottom:18px;
+            border-radius:14px;padding:13px 15px;margin-bottom:14px;
             gap:10px;
         ">
             <span id="locked-hex-value" style="
@@ -159,6 +304,8 @@ export function showLockedGroupModal(hex, groupLetter = '') {
                 color:#aaa;flex-shrink:0;font-size:16px;
             ">📋</span>
         </div>
+
+        ${loginSectionHtml}
 
         <a id="locked-wa-btn" class="lgm-wa-btn" href="${waUrl}" target="_blank" rel="noopener noreferrer" style="
             display:flex;align-items:center;justify-content:center;gap:10px;
@@ -219,6 +366,36 @@ export function showLockedGroupModal(hex, groupLetter = '') {
         });
     }
 
+    // ✅ زر تسجيل الدخول (نفس مودال الحساب اللي في لوحة الصدارة)
+    const openLoginFlow = () => {
+        showAccountModal('', () => {}, {
+            forceLogin: true,
+            prefillHex: getLoginHex() || cleanHex,
+            onLoginSuccess: async (enteredHex) => {
+                const am = document.getElementById('subject-account-modal');
+                if (am) am.remove();
+                await applyHexPermanently(enteredHex, groupLetter);
+            }
+        });
+    };
+
+    const loginBtn = box.querySelector('#locked-login-btn');
+    if (loginBtn) loginBtn.addEventListener('click', openLoginFlow);
+
+    const switchAccountBtn = box.querySelector('#locked-switch-account-btn');
+    if (switchAccountBtn) switchAccountBtn.addEventListener('click', openLoginFlow);
+
+    const useAccountBtn = box.querySelector('#locked-use-account-btn');
+    if (useAccountBtn && hasLoggedInHex) {
+        useAccountBtn.addEventListener('click', async () => {
+            const ok = confirm(
+                `هيتم تغيير الـ HEX الدائم من:\n${cleanHex}\n\nإلى HEX الحساب:\n${loginHex}\n\nهل تريد الاستمرار؟`
+            );
+            if (!ok) return;
+            await applyHexPermanently(loginHex, groupLetter);
+        });
+    }
+
     if (closeBtn) closeBtn.addEventListener('click', close);
     overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
 
@@ -232,7 +409,6 @@ export function showLockedGroupModal(hex, groupLetter = '') {
 }
 
 export function applyGroupLocks() {
-    // ✅ تطبيع HEX (9 chars) + تطبيع قائمة المسموحين
     const currentHex = normalizeStaticHex(getStaticHexId());
 
     document.querySelectorAll('.group-btn').forEach(btn => {
@@ -281,7 +457,6 @@ export function setupGroupSelectionButtons() {
 
         btn.addEventListener('click', async function () {
             const group = this.getAttribute('data-group');
-            // ✅ تطبيع HEX + قائمة المسموحين
             const currentHex = normalizeStaticHex(getStaticHexId());
             const rawList = Array.isArray(GROUP_ACCESS[group]) ? GROUP_ACCESS[group] : [];
             const allowedList = rawList.filter(Boolean).map(normalizeStaticHex);

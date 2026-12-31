@@ -2,7 +2,7 @@
 // subjects-account.js - تسجيل الدخول + الخصوصية + الأصدقاء + Close Friends
 // ============================================
 import { escapeHTML, getStaticHexId } from '../core/utils.js';
-import { api, login, logout, getToken } from './subjects-scores.js';
+import { api, login, logout, getToken, getLoginHex } from './subjects-scores.js';
 
 const LEVEL_LABELS = {
     private: 'Private - لا حد يشوف اسمى ولا عايز اشوف اسم حد',
@@ -17,7 +17,7 @@ function ensureStyles() {
     const st = document.createElement('style');
     st.id = 'subject-account-style';
     st.textContent = `
-        .sac-overlay { position:fixed; inset:0; z-index:999999; background:rgba(0,0,0,.78); display:flex; align-items:center; justify-content:center; padding:18px; direction:rtl; font-family:'Segoe UI',Tahoma,sans-serif; }
+        .sac-overlay { position:fixed; inset:0; z-index:1000001; background:rgba(0,0,0,.78); display:flex; align-items:center; justify-content:center; padding:18px; direction:rtl; font-family:'Segoe UI',Tahoma,sans-serif; }
         .sac-box { position:relative; width:100%; max-width:400px; max-height:85vh; overflow-y:auto; background:#1a1c20; border:1px solid rgba(255,204,0,.35); border-radius:22px; padding:18px; color:#fff; font-size:13px; }
         .sac-loading-bar { display:none; position:absolute; top:0; left:0; right:0; height:3px; background:linear-gradient(90deg,#ffcc00,#ff9800,#ffcc00); background-size:200% 100%; animation:sacLoad 1s linear infinite; border-radius:22px 22px 0 0; }
         @keyframes sacLoad { from{background-position:200% 0} to{background-position:-200% 0} }
@@ -44,11 +44,14 @@ function ensureStyles() {
         .sac-sugg-name { font-weight:700; }
         .sac-sugg-hex { font-family:monospace; font-size:11px; color:#888; direction:ltr; }
         .sac-sugg-empty { padding:12px; text-align:center; color:#888; font-size:12px; }
+        .sac-login-hint { font-size:11px; color:#9aa0a6; margin-bottom:10px; line-height:1.6; }
     `;
     document.head.appendChild(st);
 }
 
-export function showAccountModal(subject = '', onClose = () => {}) {
+export function showAccountModal(subject = '', onClose = () => {}, options = {}) {
+    const { forceLogin = false, prefillHex = '', onLoginSuccess = null } = options || {};
+
     document.getElementById('subject-account-modal')?.remove();
     ensureStyles();
 
@@ -104,10 +107,15 @@ export function showAccountModal(subject = '', onClose = () => {}) {
     }
 
     function renderLogin(message = '') {
-        let hex = '';
-        try { hex = getStaticHexId() || ''; } catch (e) {}
+        let hex = prefillHex || '';
+        if (!hex) {
+            try { hex = getLoginHex() || getStaticHexId() || ''; } catch (e) {}
+        }
         content.innerHTML = `
             <h3>🔑 تسجيل الدخول</h3>
+            <div class="sac-login-hint">
+                ادخل الـ HEX والكود السري بتاعك.
+            </div>
             <input data-hex placeholder="HEX" value="${escapeHTML(hex)}">
             <input data-code type="password" placeholder="الكود السري">
             <div class="sac-error">${escapeHTML(message)}</div>
@@ -117,8 +125,14 @@ export function showAccountModal(subject = '', onClose = () => {}) {
         loginBtn.onclick = async () => {
             if (busy) return;
             loginBtn.disabled = true;
+            const enteredHex = content.querySelector('[data-hex]').value;
+            const enteredCode = content.querySelector('[data-code]').value;
             try {
-                await login(content.querySelector('[data-hex]').value, content.querySelector('[data-code]').value);
+                await login(enteredHex, enteredCode);
+                if (typeof onLoginSuccess === 'function') {
+                    await onLoginSuccess(enteredHex);
+                    return;
+                }
                 await refresh('profile', subject ? { subject } : {});
             } catch (err) {
                 loginBtn.disabled = false;
@@ -359,10 +373,10 @@ export function showAccountModal(subject = '', onClose = () => {}) {
         }
     }
 
-    if (getToken()) {
+    if (forceLogin || !getToken()) {
+        renderLogin();
+    } else {
         content.textContent = '⏳ جاري التحميل...';
         refresh('profile', subject ? { subject } : {});
-    } else {
-        renderLogin();
     }
 }

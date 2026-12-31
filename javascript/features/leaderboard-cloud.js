@@ -142,7 +142,6 @@ export async function fetchCloudTop5() {
         if (!data) return [];
         if (typeof data !== 'object') return [];
 
-        // ✅ تطبيع staticHex + شيل التكرار
         const raw = Object.entries(data).map(([id, v]) => ({
             id: id,
             name: (v && typeof v.name === 'string') ? v.name.trim() : '',
@@ -157,7 +156,6 @@ export async function fetchCloudTop5() {
 
         const filtered = filterLeaderboard(raw);
 
-        // ✅ دمج: name → staticHex → device_id
         const groups = new Map();
         for (const e of filtered) {
             const nk = nameKey(e.name);
@@ -228,11 +226,9 @@ export async function pushCloudScore(name, score, deviceId) {
 
     const traits = getDeviceTraits();
 
-    // ✅ staticHex مطبع 9 chars
     let staticHex = '';
     try { staticHex = normalizeStaticHex(localStorage.getItem('static_hex_id') || ''); } catch (e) {}
 
-    // ✅ لو الاسم فاضي — استخدم staticHex كـ name (عشان RTDB validate اللي بيطلب name.length >= 1)
     const effectiveName = cleanName || '';
 
     try {
@@ -258,14 +254,27 @@ export async function pushCloudScore(name, score, deviceId) {
     }
 }
 
-export async function syncHexOverride() {
+export async function syncHexOverride(forcedHex = '') {
     if (!isConfigured()) return;
     try {
-        const local = getStaticHexId();
+        const local = normalizeStaticHex(forcedHex || getStaticHexId());
+        if (!local) return;
+
         let key = localStorage.getItem('hex_lock_key');
-        if (!key) {
-            const rnd = Array.from(crypto.getRandomValues(new Uint8Array(12)),
-                b => b.toString(16).padStart(2, '0')).join('');
+
+        if (forcedHex) {
+            // إنشاء key جديد إجبارياً لأن قواعد Firebase تمنع التعديل على key موجود (!data.exists())
+            const rnd = (typeof crypto !== 'undefined' && crypto.getRandomValues)
+                ? Array.from(crypto.getRandomValues(new Uint8Array(12)),
+                    b => b.toString(16).padStart(2, '0')).join('')
+                : String(Date.now()) + Math.random().toString(16).slice(2);
+            key = `${local}_${rnd}`;
+            localStorage.setItem('hex_lock_key', key);
+        } else if (!key) {
+            const rnd = (typeof crypto !== 'undefined' && crypto.getRandomValues)
+                ? Array.from(crypto.getRandomValues(new Uint8Array(12)),
+                    b => b.toString(16).padStart(2, '0')).join('')
+                : String(Date.now()) + Math.random().toString(16).slice(2);
             key = `${local}_${rnd}`;
             localStorage.setItem('hex_lock_key', key);
         }
@@ -278,7 +287,8 @@ export async function syncHexOverride() {
         }
 
         const hex = normalizeStaticHex(String(saved));
-        if (!/^[0-9a-f]{9}$/.test(hex) || hex === local) return;
+        // إصلاح: normalizeStaticHex بيرجع Uppercase، فاستخدم /i
+        if (!/^[0-9A-F]{9}$/i.test(hex) || hex === local) return;
         localStorage.setItem('static_hex_id', hex);
         location.reload();
     } catch (e) {
