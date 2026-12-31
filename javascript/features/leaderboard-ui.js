@@ -985,7 +985,7 @@ function attachScopeButtonToHeader() {
     // ── حدّث نص زر النطاق ──
     const label = SCOPE_LABELS[_currentScope] || _currentScope;
     const genderLabel = _currentGender === 'all' ? '' : ` ${GENDER_LABELS[_currentGender] || ''}`;
-    scopeBtn.textContent = `${label}${genderLabel}`;
+    scopeBtn.textContent = `${genderLabel}${label}`;
 
     // ── ظهور/إخفاء الصف ──
     const visible = !!_currentSubject;
