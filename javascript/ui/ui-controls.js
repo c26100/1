@@ -245,8 +245,8 @@ export function showLockedGroupModal(hex, groupLetter = '') {
                 text-align:right;
             ">
                 <div style="font-size:12px;color:#9aa0a6;line-height:1.6;margin-bottom:8px;">
-                    عندك حساب طالب (HEX + كود)؟<br>
-                    سجل دخولك وهيتحول الـ HEX الدائم بتاعك لـ HEX الحساب تلقائياً.
+                    عندك حساب طالب ؟<br>
+                    سجل دخولك وهيتحول الـ ID الدائم بتاعك لل HEX بتاعك.
                 </div>
                 <button id="locked-login-btn" class="lgm-login-btn" type="button" style="
                     width:100%;padding:12px 14px;border-radius:11px;
