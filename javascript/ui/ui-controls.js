@@ -254,7 +254,7 @@ export function showLockedGroupModal(hex, groupLetter = '') {
                     background:rgba(255,204,0,0.12);
                     color:#ffcc00;font-weight:800;font-size:13.5px;cursor:pointer;
                     font-family:inherit;
-                ">🔑 تسجيل الدخول (HEX + الكود)</button>
+                ">🔑 تسجيل الدخول (ID + Pass)</button>
             </div>
         `;
     }
