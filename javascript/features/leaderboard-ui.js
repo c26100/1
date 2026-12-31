@@ -562,7 +562,7 @@ function drawSubjectBoard(listEl, statusEl) {
             const rankClass = i < 3 ? `lb-rank-${i + 1}` : '';
             const cur = e.isMe ? 'lb-current' : '';
             const hideForMe = !e.isMe && viewerPrivate;
-            const label = hideForMe ? '' : escapeHTML(e.name || '');
+            const label = hideForMe ? ' ' : escapeHTML(e.name || '');
             const subjectCountText = isCombined && !hideForMe
                 ? ` <span class="lb-subject-count">(${e.subjects} مواد)</span>`
                 : '';
@@ -696,6 +696,18 @@ export async function showSubjectPickerModal() {
     const close = () => overlay.remove();
     overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
 
+    const openLoginOnly = () => {
+        close();
+        showAccountModal('', () => {}, {
+            forceLogin: true,
+            onLoginSuccess: () => {
+                const am = document.getElementById('subject-account-modal');
+                if (am) am.remove();
+                showSubjectPickerModal();
+            }
+        });
+    };
+
     const draw = (listHtml) => {
         box.innerHTML = `
             <div class="spm-header">
@@ -705,15 +717,13 @@ export async function showSubjectPickerModal() {
             <div class="spm-list">${listHtml}</div>
             ${_currentSubject ? `<button type="button" class="spm-back" data-back-game>↩ رجوع للعبة</button>` : ''}
         `;
+
         box.querySelector('[data-close]').addEventListener('click', close);
         box.querySelectorAll('[data-subject]').forEach(btn => {
             btn.addEventListener('click', () => { close(); selectSubject(btn.dataset.subject); });
         });
         box.querySelector('[data-back-game]')?.addEventListener('click', () => { close(); selectSubject(null); });
-        box.querySelector('[data-open-login]')?.addEventListener('click', () => {
-            close();
-            showAccountModal('', () => { showSubjectPickerModal(); });
-        });
+        box.querySelector('[data-open-login]')?.addEventListener('click', openLoginOnly);
     };
 
     if (!getToken()) {
@@ -721,7 +731,7 @@ export async function showSubjectPickerModal() {
             <div class="spm-empty" style="display:flex;flex-direction:column;gap:12px;align-items:center;">
                 <span>🔒 سجل دخول عشان تشوف المواد</span>
                 <button type="button" class="spm-item all-option" data-open-login style="width:100%;justify-content:center;">
-                    <span>🔑 تسجيل الدخول (HEX + الكود)</span>
+                    <span>🔑 تسجيل الدخول</span>
                 </button>
             </div>
         `);
@@ -743,6 +753,17 @@ export async function showSubjectPickerModal() {
             </button>`).join('');
         draw(subjects.length ? allOption + items : `<div class="spm-empty">لا توجد مواد متاحة لك حالياً</div>`);
     } catch (err) {
+        if (err && err.status === 401) {
+            draw(`
+                <div class="spm-empty" style="display:flex;flex-direction:column;gap:12px;align-items:center;">
+                    <span>🔒 ${escapeHTML(err.message || 'سجل دخول من جديد')}</span>
+                    <button type="button" class="spm-item all-option" data-open-login style="width:100%;justify-content:center;">
+                        <span>🔑 تسجيل الدخول</span>
+                    </button>
+                </div>
+            `);
+            return;
+        }
         draw(`<div class="spm-empty">${escapeHTML(err.message)}</div>`);
     }
 }

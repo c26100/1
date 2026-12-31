@@ -114,9 +114,9 @@ export function showAccountModal(subject = '', onClose = () => {}, options = {})
         content.innerHTML = `
             <h3>🔑 تسجيل الدخول</h3>
             <div class="sac-login-hint">
-                ادخل الـ ID والكود السري بتاعك.
+                ادخل الـ HEX والكود السري بتاعك.
             </div>
-            <input data-hex placeholder="ID" value="${escapeHTML(hex)}">
+            <input data-hex placeholder="HEX" value="${escapeHTML(hex)}">
             <input data-code type="password" placeholder="الكود السري">
             <div class="sac-error">${escapeHTML(message)}</div>
             <div class="sac-row"><button data-login>دخول</button><button data-close>إغلاق</button></div>`;
