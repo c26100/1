@@ -786,6 +786,7 @@ function drawSubjectBoard(listEl, statusEl) {
         statusEl.innerHTML = `
             <span>${modeText} • من ${weightInfo.value} • ${scores.length} طالب</span>
             <span class="lb-privacy-wrap">
+                <button type="button" class="lb-scope-btn" title="حجم دائرة البحث">${scopeLabel}</button>
                 ${privBadge}
                 <button type="button" class="lb-privacy-btn" title="الخصوصية والأصدقاء">⚙️</button>
                 <button type="button" class="lb-add-grades-btn" title="إضافة درجات" aria-label="إضافة درجات">➕</button>
@@ -1081,8 +1082,6 @@ export function showWeightPickerModal() {
         <div class="spm-header">
             <h3>🎯 اعرض الدرجة من</h3>
             <button type="button" class="spm-close" data-close>✖</button>
-             <h3>🎯 حجم دائره البحث</h3>
-            <button type="button" class="lb-scope-btn" title="حجم دائرة البحث">${scopeLabel}</button>
         </div>
         <div class="spm-list">${itemsHtml}</div>
     `;
