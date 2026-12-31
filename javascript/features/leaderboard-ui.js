@@ -659,7 +659,7 @@ function ensureAddGradesStyles() {
             to   { opacity: 1; transform: scale(1) translateY(0); }
         }
         .agm-overlay { position: fixed; inset: 0; z-index: 1000000; background: rgba(0,0,0,.78); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; padding: 18px; direction: rtl; font-family: 'Segoe UI', Tahoma, sans-serif; overflow-y: auto; }
-        .agm-box { width: 100%; max-width: 420px; background: linear-gradient(165deg, #22252a 0%, #141518 100%); border: 1px solid rgba(255,204,0,.35); border-radius: 22px; padding: 20px 18px 16px; color: #fff; box-shadow: 0 25px 70px rgba(0,0,0,.85); animation: agmPop .22s cubic-bezier(.2,.9,.3,1.2); }
+        .agm-box { width: 100%; max-width: 420px; margin:auto; max-height:calc(100vh - 36px); max-height:calc(100dvh - 36px); overflow-y:auto; background: linear-gradient(165deg, #22252a 0%, #141518 100%); border: 1px solid rgba(255,204,0,.35); border-radius: 22px; padding: 20px 18px 16px; color: #fff; box-shadow: 0 25px 70px rgba(0,0,0,.85); animation: agmPop .22s cubic-bezier(.2,.9,.3,1.2); }
         .agm-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,204,0,.25); }
         .agm-header h3 { margin: 0; font-size: 16px; color: #ffcc00; font-weight: 800; }
         .agm-close { background: rgba(255,255,255,.06); border: 0; color: #bbb; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; }
@@ -1095,12 +1095,14 @@ function ensurePickerStyles() {
     st.textContent = `
         @keyframes spmPop { from{opacity:0;transform:scale(.92) translateY(8px)} to{opacity:1;transform:scale(1) translateY(0)} }
         .spm-overlay { position:fixed; inset:0; z-index:999999; background:rgba(0,0,0,0.78); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); display:flex; align-items:center; justify-content:center; padding:18px; direction:rtl; font-family:'Segoe UI',Tahoma,sans-serif; overflow-y:auto; }
-        .spm-box { width:100%; max-width:400px; background:linear-gradient(165deg,#22252a 0%,#141518 100%); border:1px solid rgba(255,204,0,0.35); border-radius:22px; padding:20px 18px 16px; color:#fff; box-shadow:0 25px 70px rgba(0,0,0,0.85); animation:spmPop .22s cubic-bezier(.2,.9,.3,1.2); }
+        .spm-box { width:100%; max-width:400px; display:flex; flex-direction:column; margin:auto; max-height:calc(100vh - 36px); max-height:calc(100dvh - 36px); overflow-y:auto; background:linear-gradient(165deg,#22252a 0%,#141518 100%); border:1px solid rgba(255,204,0,0.35); border-radius:22px; padding:20px 18px 16px; color:#fff; box-shadow:0 25px 70px rgba(0,0,0,0.85); animation:spmPop .22s cubic-bezier(.2,.9,.3,1.2); }
         .spm-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid rgba(255,204,0,0.25); }
         .spm-header h3 { margin:0; font-size:16px; color:#ffcc00; font-weight:800; }
         .spm-close { background:rgba(255,255,255,0.06); border:0; color:#bbb; width:32px; height:32px; border-radius:50%; cursor:pointer; font-size:15px; display:inline-flex; align-items:center; justify-content:center; }
         .spm-close:hover { background:rgba(255,255,255,0.12); color:#fff; }
-        .spm-list { display:flex; flex-direction:column; gap:8px; max-height:none; overflow-y:visible; }
+        .spm-list { display:flex; flex-direction:column; gap:8px; min-height:90px; overflow-y:auto; overflow-x:hidden; scrollbar-width:thin; scrollbar-color:rgba(255,204,0,0.6) transparent; }
+        .spm-box > *, .spm-list > * { flex-shrink:0; }
+        .spm-box > .spm-list { flex-shrink:1; }
         .spm-item { padding:14px 16px; border-radius:12px; border:1px solid rgba(255,255,255,0.1); background:rgba(255,255,255,0.04); color:#fff; font-weight:700; font-size:14px; cursor:pointer; font-family:inherit; text-align:right; transition:all 0.15s ease; display:flex; justify-content:space-between; align-items:center; }
         .spm-item:hover { background:rgba(255,204,0,0.15); border-color:#ffcc00; transform:translateX(-2px); }
         .spm-item.current { background:rgba(255,204,0,0.2); border-color:#ffcc00; }
