@@ -279,7 +279,6 @@ export async function renderSubjectLeaderboard(listEl, subjectKey, statusEl = nu
     }
 }
 
-const viewerPrivate = Boolean(_board.viewerPrivate); // أو من إعداداتك المحلية لو متاحة
 const scores = _board.entries
     .map(e => ({ ...e, score: weightInfo.compute(e) }))
     .sort((a, b) => b.score - a.score);
