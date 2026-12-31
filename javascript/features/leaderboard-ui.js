@@ -867,7 +867,7 @@ function drawSubjectBoard(listEl, statusEl) {
         statusEl.innerHTML = `
             <span>${modeText} • من ${weightInfo.value} • ${scores.length} طالب</span>
             <span class="lb-privacy-wrap">               
-                <button type="button" class="lb-privacy-btn" title="الخصوصية والأصدقاء">${privBadge}</button>
+                <button type="button" class="lb-privacy-btn" title="الخصوصية والأصدقاء">${privBadge} ⚙️</button>
                 <button type="button" class="lb-add-grades-btn" title="إضافة درجات" aria-label="إضافة درجات">➕</button>
             </span>
         `;
