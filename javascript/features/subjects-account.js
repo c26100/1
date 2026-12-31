@@ -6,10 +6,10 @@ import { api, login, logout, getToken, getLoginHex } from './subjects-scores.js'
 
 const LEVEL_LABELS = {
     private: 'Private - لا حد يشوف اسمى ولا عايز اشوف اسم حد',
-    close: 'Close friends only - أصحابي المقربين بس',
-    friends: 'Friends - أصحابي بس',
-    public: 'Public - العادي',
-    over: 'Over public - الكل يشوف اسمي حتى اللي مقدرش أشوف اسمه',
+    close: 'Close friends Only',
+    friends: 'Friends - علاقه متبادله',
+    public: 'Public',
+    over: 'Over public - حتى اللي مقدرش أشوف اسمه',
 };
 
 function ensureStyles() {
