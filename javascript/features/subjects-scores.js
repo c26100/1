@@ -4,6 +4,7 @@
 export const SUBJECTS_API_URL = 'https://subjects-api.george-reda-nazir-b.workers.dev/';
 export const ALL_SUBJECTS_KEY = '__ALL__';
 const TOKEN_KEY = 'subjects_token';
+const LOGIN_HEX_KEY = 'subjects_login_hex';
 const API_TIMEOUT_MS = 8000;
 
 const num = v => (Number(v) > 0 ? Number(v) : 0);
@@ -27,6 +28,17 @@ export function getToken() {
 
 function setToken(t) {
     try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch (e) {}
+}
+
+export function getLoginHex() {
+    try { return localStorage.getItem(LOGIN_HEX_KEY) || ''; } catch (e) { return ''; }
+}
+
+function setLoginHex(hex) {
+    try {
+        if (hex) localStorage.setItem(LOGIN_HEX_KEY, String(hex));
+        else localStorage.removeItem(LOGIN_HEX_KEY);
+    } catch (e) {}
 }
 
 export async function api(action, data = {}) {
@@ -63,9 +75,11 @@ export async function api(action, data = {}) {
 export async function login(hex, code) {
     const { token } = await api('login', { hex, code });
     setToken(token);
+    setLoginHex(hex);
 }
 
 export async function logout() {
     try { await api('logout'); } catch (e) {}
     setToken('');
+    setLoginHex('');
 }
