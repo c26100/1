@@ -519,11 +519,13 @@ if (typeof document !== 'undefined') {
             ensureExpandLeaderboardStyles();
             expandLeaderboardLayout();
             ensureLeaderboardObserver();
+            attachScopeButtonToHeader();
         });
     } else {
         ensureExpandLeaderboardStyles();
         expandLeaderboardLayout();
         ensureLeaderboardObserver();
+        attachScopeButtonToHeader();
     }
 }
 
@@ -759,7 +761,7 @@ function drawSubjectBoard(listEl, statusEl) {
             const rankClass = i < 3 ? `lb-rank-${i + 1}` : '';
             const cur = e.isMe ? 'lb-current' : '';
             const hideForMe = !e.isMe && viewerPrivate;
-            const label = hideForMe ? '🔒 مخفي' : escapeHTML(e.name || '');
+            const label = hideForMe ? '' : escapeHTML(e.name || '');
             const subjectCountText = isCombined && !hideForMe
                 ? ` <span class="lb-subject-count">(${e.subjects} مواد)</span>`
                 : '';
@@ -778,29 +780,16 @@ function drawSubjectBoard(listEl, statusEl) {
             ? `<span class="lb-privacy-badge" data-privacy="${escapeHTML(privKey)}">${escapeHTML(PRIVACY_LABELS[privKey] || privKey)}</span>`
             : '';
 
-        const scopeLabel =
-            (SCOPE_LABELS[_currentScope] || _currentScope) +
-            (_currentGender === 'all' ? '' : ` ${GENDER_LABELS[_currentGender] || ''}`);
-
         const modeText = isCombined ? '📊 جميع المواد' : `📚 ${_board.key}`;
         statusEl.innerHTML = `
             <span>${modeText} • من ${weightInfo.value} • ${scores.length} طالب</span>
             <span class="lb-privacy-wrap">
-                <button type="button" class="lb-scope-btn" title="حجم دائرة البحث">${scopeLabel}</button>
                 ${privBadge}
                 <button type="button" class="lb-privacy-btn" title="الخصوصية والأصدقاء">⚙️</button>
                 <button type="button" class="lb-add-grades-btn" title="إضافة درجات" aria-label="إضافة درجات">➕</button>
             </span>
         `;
         statusEl.className = 'live-lb-status loaded';
-
-        const scopeBtn = statusEl.querySelector('.lb-scope-btn');
-        if (scopeBtn) {
-            scopeBtn.addEventListener('click', (e) => {
-                e.stopPropagation();
-                showScopePickerModal();
-            });
-        }
 
         const privacyBtn = statusEl.querySelector('.lb-privacy-btn');
         if (privacyBtn) {
@@ -820,11 +809,14 @@ function drawSubjectBoard(listEl, statusEl) {
             });
         }
     }
+
+    attachScopeButtonToHeader();
     watchLeaderboardLayout();
 }
 
 function selectSubject(subjectKey) {
     _currentSubject = subjectKey || null;
+    attachScopeButtonToHeader();
 
     const titleText = document.getElementById('live-lb-title-text');
     if (titleText) {
@@ -862,6 +854,111 @@ function selectWeight(weight) {
         watchLeaderboardLayout();
     }
 }
+
+// ── ستايل وربط زر النطاق في الهيدر جنب زر الدرجة ──
+
+function ensureScopeHeaderStyles() {
+    if (document.getElementById('lb-scope-header-style')) return;
+    const st = document.createElement('style');
+    st.id = 'lb-scope-header-style';
+    st.textContent = `
+        .lb-scope-weight-wrapper {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            vertical-align: middle;
+            min-width: 0;
+            box-sizing: border-box;
+        }
+        .lb-scope-header-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            padding: 4px 6px;
+            border-radius: 999px;
+            background: rgba(255,204,0,0.14);
+            border: 1px solid rgba(255,204,0,0.35);
+            color: #ffcc00;
+            font-weight: 700;
+            white-space: nowrap;
+            cursor: pointer;
+            font-family: inherit;
+            line-height: 1.2;
+            box-sizing: border-box;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .lb-scope-header-btn:hover {
+            background: rgba(255,204,0,0.25);
+            color: #fff;
+        }
+    `;
+    document.head.appendChild(st);
+}
+
+function attachScopeButtonToHeader() {
+    if (typeof document === 'undefined') return;
+    const weightBtn = document.getElementById('live-lb-weight-btn');
+    const titleBtn = document.getElementById('live-lb-title-btn');
+    if (!weightBtn || !titleBtn) return;
+
+    ensureScopeHeaderStyles();
+
+    // Wrapper DOM: [weightBtn, scopeBtn] => RTL: weight يمين، scope يسار
+    let wrapper = document.getElementById('lb-scope-weight-wrapper');
+    if (!wrapper) {
+        wrapper = document.createElement('span');
+        wrapper.id = 'lb-scope-weight-wrapper';
+        wrapper.className = 'lb-scope-weight-wrapper';
+        weightBtn.parentNode.insertBefore(wrapper, weightBtn);
+        wrapper.appendChild(weightBtn);
+    }
+
+    let scopeBtn = document.getElementById('live-lb-scope-btn');
+    if (!scopeBtn) {
+        scopeBtn = document.createElement('button');
+        scopeBtn.id = 'live-lb-scope-btn';
+        scopeBtn.type = 'button';
+        scopeBtn.className = 'lb-scope-header-btn';
+        scopeBtn.title = 'حجم دائرة البحث';
+        wrapper.appendChild(scopeBtn);
+        scopeBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            showScopePickerModal();
+        });
+    }
+
+    // نص الزر
+    const label = SCOPE_LABELS[_currentScope] || _currentScope;
+    const genderLabel = _currentGender === 'all' ? '' : ` ${GENDER_LABELS[_currentGender] || ''}`;
+    scopeBtn.textContent = `${label}${genderLabel}`;
+
+    // ظهور/إخفاء
+    const visible = !!_currentSubject;
+    scopeBtn.style.display = visible ? 'inline-flex' : 'none';
+
+    // flex متساوي عشان الاتنين يقسموا عرض زر المادة
+    wrapper.style.flex = '1 1 0';
+    wrapper.style.minWidth = '0';
+    scopeBtn.style.flex = '1 1 0';
+    scopeBtn.style.minWidth = '0';
+    weightBtn.style.flex = '1 1 0';
+    weightBtn.style.minWidth = '0';
+
+    // مزامنة العرض مع زر المادة
+    if (visible) {
+        requestAnimationFrame(() => {
+            const w = titleBtn.offsetWidth;
+            if (w > 0) {
+                wrapper.style.width = w + 'px';
+                wrapper.style.maxWidth = w + 'px';
+            }
+        });
+    }
+}
+
+// ── مودالات الاختيار (مادة / وزن / نطاق) ──
 
 function ensurePickerStyles() {
     if (document.getElementById('subject-picker-style')) return;
@@ -961,6 +1058,7 @@ export function showScopePickerModal() {
                 const listEl = document.getElementById('liveLeaderboardList');
                 const statusEl = document.getElementById('liveLeaderboardStatus');
                 if (listEl && _currentSubject) {
+                    attachScopeButtonToHeader();
                     renderSubjectLeaderboard(listEl, _currentSubject, statusEl).catch(() => {});
                 }
             });
@@ -1022,7 +1120,7 @@ export async function showSubjectPickerModal() {
             <div class="spm-empty" style="display:flex;flex-direction:column;gap:12px;align-items:center;">
                 <span>🔒 سجل دخول عشان تشوف المواد</span>
                 <button type="button" class="spm-item all-option" data-open-login style="width:100%;justify-content:center;">
-                    <span>🔑 تسجيل الدخول (HEX + الكود)</span>
+                    <span>🔑 تسجيل الدخول</span>
                 </button>
             </div>
         `);
@@ -1049,7 +1147,7 @@ export async function showSubjectPickerModal() {
                 <div class="spm-empty" style="display:flex;flex-direction:column;gap:12px;align-items:center;">
                     <span>🔒 ${escapeHTML(err.message || 'سجل دخول من جديد')}</span>
                     <button type="button" class="spm-item all-option" data-open-login style="width:100%;justify-content:center;">
-                        <span>🔑 تسجيل الدخول (HEX + الكود)</span>
+                        <span>🔑 تسجيل الدخول</span>
                     </button>
                 </div>
             `);
