@@ -335,7 +335,12 @@ html, body {
   margin-bottom: 20px; font-weight: 600; letter-spacing: 0.5px;
 }
 #group-buttons {
-  display: grid; gap: 12px; padding: 0 5px; width: 100%; box-sizing: border-box;
+  display: grid;
+  gap: 12px;
+  padding: 0 5px;
+  width: 100%;
+  box-sizing: border-box;
+  direction: ltr;
 }
 .group-btn {
   background: linear-gradient(145deg, #2a2a2a, #1a1a1a);

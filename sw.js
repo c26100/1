@@ -12,7 +12,7 @@ if (typeof Promise !== 'undefined' && !Promise.prototype.finally) {
 }
 
 const CACHE_FAMILY = 'semester-1';
-const CACHE_NAME = CACHE_FAMILY + '-cache-v352';
+const CACHE_NAME = CACHE_FAMILY + '-cache-v353';
 const CONTENT_CACHE = CACHE_FAMILY + '-content';
 
 const RAW_HOST = 'raw.githubusercontent.com';
