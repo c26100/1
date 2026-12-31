@@ -287,33 +287,38 @@ html, body {
 
 /* [003] شاشة اختيار المجموعة */
 #group-selection-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-start;
   align-items: center;
-  min-height: 100vh;
-  min-height: 100svh;
   width: 100vw;
   background: radial-gradient(circle at 50% 20%, #1c2233 0%, #0d0d0d 55%, #000000 100%);
   box-sizing: border-box;
-  padding: 15px;
+  padding: 16px;
+  padding-top: max(16px, env(safe-area-inset-top));
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
   overflow-y: auto;
-  position: relative;
-  z-index: 1;
+  -webkit-overflow-scrolling: touch;
 }
+
 #group-selection-screen.hidden {
   display: none !important;
 }
+
 #group-selection-content {
-  text-align: center;
-  width: 100%;
-  max-width: 650px;
-  margin: 0 auto;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  text-align: center;
+  width: 100%;
+  max-width: 650px;
+  margin: auto;
 }
+
 #main-logo {
   width: 150px; max-width: 40vw; height: auto; margin-bottom: 15px;
   filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.5));
@@ -334,11 +339,13 @@ html, body {
 }
 .group-btn {
   background: linear-gradient(145deg, #2a2a2a, #1a1a1a);
-  border: 2px solid #444444; border-radius: 12px; padding: 12px 8px;
+  border: 2px solid #444444; border-radius: 12px; padding: 14px 10px;
   cursor: pointer;
   transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center;
   gap: 4px; box-sizing: border-box; width: 100%; outline: none; position: relative;
+  min-height: 70px;
 }
 .group-btn:hover {
   border-color: #ffcc00 !important;
@@ -352,18 +359,28 @@ html, body {
   text-shadow: 0 0 18px rgba(255, 204, 0, 0.9); transform: scale(1.1);
 }
 .group-btn:active { transform: scale(0.96); border-color: #e6b800; }
+
 .group-letter {
-  font-size: 1.4rem;
-  font-size: clamp(1.4rem, 4.5vh, 2.2rem);
-  font-weight: bold; color: #ffcc00; line-height: 1;
+  font-size: clamp(1.2rem, 3.5vw, 2rem);
+  font-weight: 800;
+  color: #ffcc00;
+  line-height: 1;
+  width: 100%;
+  text-align: center;
   transition: transform 0.25s ease, text-shadow 0.25s ease;
 }
+
 .group-label {
-  font-size: 0.65rem;
-  font-size: clamp(0.65rem, 1.8vh, 0.85rem);
-  color: #cccccc; text-transform: uppercase;
-  letter-spacing: 0.5px; white-space: nowrap;
+  font-size: clamp(0.65rem, 1.8vw, 0.85rem);
+  color: #cccccc;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+  width: 100%;
+  text-align: center;
+  line-height: 1.2;
 }
+
 @media (hover: none) {
   .group-btn:active {
     transform: scale(0.96); border-color: #ffcc00;
@@ -416,23 +433,52 @@ html, body {
 
 /* [006] شاشة التحميل */
 #loading-overlay {
-  position: fixed; height: 100vh; height: 100svh;
-  top: 0; right: 0; bottom: 0; left: 0;
+  position: fixed;
+  inset: 0;
+  z-index: 100;
   background: radial-gradient(circle at center, #1a1a1a 0%, #000000 100%);
-  display: none; align-items: center; justify-content: center;
-  z-index: 2; transition: opacity 0.3s ease-out;
-  opacity: 0; pointer-events: none;
+  display: none;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 24px 20px;
+  padding-top: max(24px, env(safe-area-inset-top));
+  padding-bottom: max(24px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  transition: opacity 0.3s ease-out;
+  opacity: 0;
+  pointer-events: none;
 }
-#loading-overlay.active { display: flex; opacity: 1; pointer-events: all; }
-#loading-content { text-align: center; width: 90%; max-width: 600px; }
+
+#loading-overlay.active {
+  display: flex;
+  opacity: 1;
+  pointer-events: all;
+}
+
+#loading-content {
+  text-align: center;
+  width: 100%;
+  max-width: 480px;
+  margin: auto;
+}
+
 #splash-image {
-  width: 400px; max-width: 85vw; height: auto; display: block;
-  margin: -60px auto 10px auto; border-radius: 15px;
+  width: min(320px, 70vw);
+  height: auto;
+  display: block;
+  margin: 0 auto 20px;
+  border-radius: 16px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
 }
+
 #loading-content h1 {
-  color: #ffcc00; margin: 10px 0; font-size: 1.8rem;
-  text-transform: uppercase; letter-spacing: 2px;
+  color: #ffcc00;
+  margin: 0 0 20px;
+  font-size: clamp(1.3rem, 4vw, 1.8rem);
+  font-weight: 800;
 }
+
 #loader-lights { display: flex; justify-content: center; gap: 15px; margin: 20px 0; }
 .light-bulb {
   width: 25px; height: 25px; border-radius: 50%;
@@ -443,8 +489,8 @@ html, body {
 #bulb-3.on { background-color: #ffaa00; box-shadow: 0 0 15px #ffaa00; border-color: #fff; }
 #bulb-4.on { background-color: #ff4d4d; box-shadow: 0 0 15px #ff4d4d; border-color: #fff; }
 #legend {
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
-  margin-top: 30px; padding: 15px; background: rgba(255, 255, 255, 0.05);
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+  margin-top: 20px; padding: 14px; background: rgba(255, 255, 255, 0.05);
   border-radius: 12px;
 }
 .legend-item { display: flex; align-items: center; gap: 8px; color: #eee; font-size: 13px; }
@@ -460,6 +506,12 @@ html, body {
 .legend-item.green  { --item-color: var(--color-s); }
 .legend-item.yellow { --item-color: var(--color-l); }
 .legend-item.gray   { --item-color: var(--color-is); }
+
+@media (max-width: 380px) {
+  #legend {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
 
 /* [007] شريط الأدوات */
 #js-toggle-container {
@@ -1078,24 +1130,25 @@ body:not(.search-is-open) #js-toggle-container { display: none !important; }
   margin-inline-start: 8px;
 }
 
-/* ✅ صف فيه زر تعديل الاسم + زر تحديث الكاش */
+/* ✅ صف فيه زر تعديل الاسم + زر تحديث الكاش + زر اللعبة */
 #gs-top-actions {
   display: flex;
   flex-direction: row;
   flex-wrap: wrap;
   justify-content: center;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   margin: 8px auto 18px;
 }
+
 .gs-action-btn {
   margin: 0 !important;
-  padding: 7px 12px;
+  padding: 8px 16px;
   border-radius: 20px;
   border: 1px solid #ffcc00;
   background: rgba(255, 204, 0, 0.12);
   color: #ffcc00;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: bold;
   cursor: pointer;
   font-family: inherit;
@@ -1106,16 +1159,18 @@ body:not(.search-is-open) #js-toggle-container { display: none !important; }
   gap: 4px;
   transition: background 0.2s, transform 0.15s;
 }
+
 .gs-action-btn:hover {
   background: rgba(255, 204, 0, 0.25);
 }
+
 .gs-action-btn:active {
   transform: scale(0.97);
 }
+
 /* ============================================
    🆕 زر اختيار المادة في شاشة اللعبة
    ============================================ */
-/* 🆕 زر اختيار المادة في شاشة اللعبة */
 .live-lb-header-left {
     display: flex;
     align-items: center;
@@ -1207,6 +1262,7 @@ body:not(.search-is-open) #js-toggle-container { display: none !important; }
         padding: 5px 8px;
     }
 }
+
 .lb-privacy-btn {
     background: rgba(255, 204, 0, 0.14);
     border: 1px solid rgba(255, 204, 0, 0.45);
@@ -1220,6 +1276,7 @@ body:not(.search-is-open) #js-toggle-container { display: none !important; }
 .lb-privacy-btn:hover {
     background: rgba(255, 204, 0, 0.25);
 }
+
 #liveLeaderboardList {
     max-height: none !important;
     height: auto !important;
@@ -1239,4 +1296,71 @@ div:has(> #liveLeaderboardList),
 body.lb-expanded {
     overflow-y: auto !important;
     height: auto !important;
+}
+
+/* ============================================
+   📱 بانر تثبيت التطبيق على iOS
+   ============================================ */
+#ios-install-banner {
+  display: none;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 99999;
+  background: #1a1a2e;
+  color: #fff;
+  padding: 14px 16px;
+  padding-bottom: max(14px, env(safe-area-inset-bottom));
+  font-family: 'Segoe UI', Arial, sans-serif;
+  font-size: 14px;
+  direction: rtl;
+  box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.5);
+  border-top: 1px solid #333;
+  align-items: center;
+  gap: 12px;
+}
+
+#ios-install-banner.show {
+  display: flex;
+}
+
+#ios-install-banner img {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+
+#ios-install-banner .banner-text {
+  flex: 1;
+  line-height: 1.5;
+}
+
+#ios-install-banner .banner-text strong {
+  display: block;
+  margin-bottom: 2px;
+}
+
+#ios-install-banner .banner-text span {
+  color: #aaa;
+  font-size: 12px;
+}
+
+#ios-install-banner .banner-close {
+  background: none;
+  border: none;
+  color: #aaa;
+  font-size: 20px;
+  cursor: pointer;
+  padding: 0 4px;
+  flex-shrink: 0;
+}
+
+#ios-install-banner .share-icon {
+  display: inline-block;
+  background: #007aff;
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-size: 13px;
 }
