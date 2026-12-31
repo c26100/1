@@ -1357,3 +1357,34 @@ body.lb-expanded {
   padding: 1px 5px;
   font-size: 13px;
 }
+/* ============================================
+   🖥️ الوضع العرضي (المنطق في leaderboard-ui.js)
+   ============================================ */
+#preload-screen.lb-wide {
+  direction: ltr; padding: 0; overflow: hidden;
+  align-items: stretch; justify-content: flex-start;
+}
+#preload-screen.lb-wide > .preload-container {
+  flex: 0 0 min(450px, 50%); max-width: none; height: 100%; max-height: none;
+  border-radius: 0; direction: rtl; display: flex; flex-direction: column; overflow-y: auto;
+}
+#preload-screen.lb-wide > .preload-container > * { flex-shrink: 0; }
+#preload-screen.lb-wide .game-container { flex-grow: 1; }
+#preload-screen.lb-wide > #live-leaderboard-section {
+  flex: 1 1 0; min-width: 0; margin: 0; padding: 8px; border-radius: 0;
+  direction: rtl; text-align: center; display: flex; flex-direction: column;
+}
+#preload-screen.lb-wide .live-lb-scroll {
+  flex: 1 1 0; min-height: 0; display: flex; gap: 5px; direction: ltr;
+}
+/* specificity أعلى من قواعد التمدد اللي فيها !important */
+#preload-screen.lb-wide .live-lb-scroll > ul.live-lb-list {
+  flex: 1 1 0 !important; min-width: 0; min-height: 0; overflow: hidden !important; direction: ltr;
+}
+/* الـ scroll في آخر عمود على اليمين بس */
+#preload-screen.lb-wide .live-lb-scroll > ul.live-lb-list:last-child {
+  overflow-y: auto !important;
+  scrollbar-width: thin; scrollbar-color: rgba(243,156,18,0.6) transparent;
+}
+#preload-screen.lb-wide .live-lb-list > li { direction: rtl; animation: none; }
+#preload-screen.lb-wide .lb-fill .live-lb-item { flex: 1 0 auto; }

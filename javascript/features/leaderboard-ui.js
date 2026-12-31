@@ -471,11 +471,89 @@ function expandLeaderboardLayout() {
     }
 }
 
+// ── الوضع العرضي: الجزء الأول على الشمال، ولوحة الصدارة أعمدة بتملى الشاشة ──
+
+const LB_COL_WIDTH = 340; // العرض العادي للعمود (قلله لو عايز أعمدة أكتر)
+const lbWideQuery = typeof window !== 'undefined'
+    ? window.matchMedia('(orientation: landscape) and (min-width: 560px)')
+    : null;
+
+// يشيل الأعمدة الإضافية؛ keep=false لما القائمة تترسم من جديد (القديم يترمي)
+function joinLbColumns(listEl, keep = true) {
+    const row = listEl.parentElement;
+    row.classList.remove('lb-fill');
+    row.querySelectorAll('.lb-extra').forEach(col => {
+        if (keep) listEl.append(...col.children);
+        col.remove();
+    });
+}
+
+function layoutLbColumns() {
+    const listEl = document.getElementById('liveLeaderboardList');
+    const section = document.getElementById('live-leaderboard-section');
+    const screen = document.getElementById('preload-screen');
+    const card = screen?.querySelector('.preload-container');
+    if (!listEl || !section || !card) return;
+    const row = listEl.parentElement;
+
+    joinLbColumns(listEl);
+    screen.classList.add('lb-wide');
+    if (section.parentElement !== screen) screen.appendChild(section);
+
+    // امسح الـ inline styles بتاعة التمدد الرأسي
+    [screen, card, section, row, listEl].forEach(el => {
+        ['height', 'minHeight', 'maxHeight', 'overflow', 'overflowY', 'flex', 'alignItems', 'justifyContent']
+            .forEach(prop => { el.style[prop] = ''; });
+    });
+
+    const items = [...listEl.children];
+    if (!items.length) return;
+
+    const gap = parseFloat(getComputedStyle(listEl).rowGap) || 0;
+    const itemH = Math.max(...items.map(li => li.offsetHeight));
+    const perCol = Math.max(1, Math.floor((listEl.clientHeight + gap) / (itemH + gap)));
+
+    // الأعمدة الكاملة + عمود زيادة لو الباقي نص عمود أو أكتر = round
+    const maxCols = Math.max(1, Math.round(row.clientWidth / LB_COL_WIDTH));
+    const cols = Math.min(maxCols, Math.ceil(items.length / perCol));
+    const fits = items.length <= perCol * cols;
+
+    let start = 0;
+    for (let c = 0; c < cols; c++) {
+        // آخر عمود ياخد الباقي؛ لو كله يدخل نوزّع بالتساوي
+        const count = c === cols - 1 ? items.length - start
+            : fits ? Math.ceil((items.length - start) / (cols - c)) : perCol;
+        if (c > 0) {
+            const col = document.createElement('ul');
+            col.className = 'live-lb-list lb-extra';
+            col.append(...items.slice(start, start + count));
+            row.appendChild(col);
+        }
+        start += count;
+    }
+    row.classList.add('lb-fill');
+}
+
+function restoreLbColumns() {
+    const screen = document.getElementById('preload-screen');
+    if (!screen?.classList.contains('lb-wide')) return;
+    joinLbColumns(document.getElementById('liveLeaderboardList'));
+    screen.classList.remove('lb-wide');
+    screen.querySelector('.preload-container')
+        .appendChild(document.getElementById('live-leaderboard-section'));
+}
+
 function watchLeaderboardLayout() {
     if (_lbLayoutRaf) cancelAnimationFrame(_lbLayoutRaf);
     _lbLayoutRaf = requestAnimationFrame(() => {
         _lbLayoutRaf = null;
-        expandLeaderboardLayout();
+        if (lbWideQuery?.matches) {
+            layoutLbColumns();
+        } else {
+            restoreLbColumns();
+            expandLeaderboardLayout();
+        }
+        _lbObserver?.takeRecords(); // تجاهل التغييرات اللي إحنا عملناها
     });
 }
 
@@ -487,7 +565,10 @@ function ensureLeaderboardObserver() {
     if (!listEl) return;
 
     if (!_lbObserver) {
-        _lbObserver = new MutationObserver(() => {
+        _lbObserver = new MutationObserver((records) => {
+            if (records.some(r => r.target === listEl && r.addedNodes.length)) {
+                joinLbColumns(listEl, false);
+            }
             watchLeaderboardLayout();
         });
     }
@@ -508,7 +589,7 @@ function ensureLeaderboardObserver() {
     if (_lbResizeObserver) {
         try {
             _lbResizeObserver.disconnect();
-            _lbResizeObserver.observe(listEl);
+            _lbResizeObserver.observe(listEl.parentElement);
         } catch (e) {}
     }
 }
@@ -517,14 +598,16 @@ if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', () => {
             ensureExpandLeaderboardStyles();
-            expandLeaderboardLayout();
+            watchLeaderboardLayout();
             ensureLeaderboardObserver();
+            lbWideQuery?.addEventListener?.('change', watchLeaderboardLayout);
             attachScopeButtonToHeader();
         });
     } else {
         ensureExpandLeaderboardStyles();
-        expandLeaderboardLayout();
+        watchLeaderboardLayout();
         ensureLeaderboardObserver();
+        lbWideQuery?.addEventListener?.('change', watchLeaderboardLayout);
         attachScopeButtonToHeader();
     }
 }
