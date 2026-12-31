@@ -761,7 +761,7 @@ function drawSubjectBoard(listEl, statusEl) {
             const rankClass = i < 3 ? `lb-rank-${i + 1}` : '';
             const cur = e.isMe ? 'lb-current' : '';
             const hideForMe = !e.isMe && viewerPrivate;
-            const label = hideForMe ? '' : escapeHTML(e.name || '');
+            const label = hideForMe ? '🔒 مخفي' : escapeHTML(e.name || '');
             const subjectCountText = isCombined && !hideForMe
                 ? ` <span class="lb-subject-count">(${e.subjects} مواد)</span>`
                 : '';
@@ -816,7 +816,6 @@ function drawSubjectBoard(listEl, statusEl) {
 
 function selectSubject(subjectKey) {
     _currentSubject = subjectKey || null;
-    attachScopeButtonToHeader();
 
     const titleText = document.getElementById('live-lb-title-text');
     if (titleText) {
@@ -839,6 +838,8 @@ function selectSubject(subjectKey) {
     const statusEl = document.getElementById('liveLeaderboardStatus');
     const deviceId = getDeviceId();
     if (listEl) loadLiveLeaderboard(listEl, deviceId, statusEl).catch(() => {});
+
+    attachScopeButtonToHeader();
 }
 
 function selectWeight(weight) {
@@ -855,43 +856,70 @@ function selectWeight(weight) {
     }
 }
 
-// ── ستايل وربط زر النطاق في الهيدر جنب زر الدرجة ──
+// ── ستايل وربط زرّين (الوزن + النطاق) تحت زر المادة ──
 
 function ensureScopeHeaderStyles() {
-    if (document.getElementById('lb-scope-header-style')) return;
+    if (typeof document === 'undefined') return;
+    const existing = document.getElementById('lb-scope-header-style');
+    if (existing) existing.remove();
+
     const st = document.createElement('style');
     st.id = 'lb-scope-header-style';
     st.textContent = `
-        .lb-scope-weight-wrapper {
-            display: inline-flex;
-            align-items: center;
+        /* Stack عمودي: زر المادة فوق + صف الزرّين تحت */
+        .lb-title-stack {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
             gap: 4px;
-            vertical-align: middle;
             min-width: 0;
+            flex: 0 0 auto;
             box-sizing: border-box;
         }
+
+        /* صف الزرّين (الوزن + النطاق) */
+        .lb-controls-row {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            box-sizing: border-box;
+        }
+
+        /* كل زر يأخد نص العرض */
+        .lb-controls-row > * {
+            flex: 1 1 0;
+            min-width: 0;
+        }
+
+        /* زر النطاق — نفس ستايل زر الوزن */
         .lb-scope-header-btn {
             display: inline-flex;
             align-items: center;
-            justify-content: center;
-            font-size: 11px;
-            padding: 4px 6px;
-            border-radius: 999px;
-            background: rgba(255,204,0,0.14);
-            border: 1px solid rgba(255,204,0,0.35);
+            gap: 4px;
+            background: rgba(255, 204, 0, 0.12);
+            border: 1px solid rgba(255, 204, 0, 0.4);
             color: #ffcc00;
-            font-weight: 700;
-            white-space: nowrap;
-            cursor: pointer;
             font-family: inherit;
-            line-height: 1.2;
-            box-sizing: border-box;
+            font-size: 12px;
+            font-weight: 700;
+            padding: 6px 10px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
+            min-width: 0;
+            box-sizing: border-box;
+            line-height: 1.2;
         }
         .lb-scope-header-btn:hover {
-            background: rgba(255,204,0,0.25);
-            color: #fff;
+            background: rgba(255, 204, 0, 0.25);
+            border-color: #ffcc00;
+            transform: translateY(-1px);
+        }
+        .lb-scope-header-btn:active {
+            transform: translateY(0) scale(0.97);
         }
     `;
     document.head.appendChild(st);
@@ -899,22 +927,47 @@ function ensureScopeHeaderStyles() {
 
 function attachScopeButtonToHeader() {
     if (typeof document === 'undefined') return;
-    const weightBtn = document.getElementById('live-lb-weight-btn');
     const titleBtn = document.getElementById('live-lb-title-btn');
-    if (!weightBtn || !titleBtn) return;
+    const weightBtn = document.getElementById('live-lb-weight-btn');
+    if (!titleBtn || !weightBtn) return;
 
     ensureScopeHeaderStyles();
 
-    // Wrapper DOM: [weightBtn, scopeBtn] => RTL: weight يمين، scope يسار
-    let wrapper = document.getElementById('lb-scope-weight-wrapper');
-    if (!wrapper) {
-        wrapper = document.createElement('span');
-        wrapper.id = 'lb-scope-weight-wrapper';
-        wrapper.className = 'lb-scope-weight-wrapper';
-        weightBtn.parentNode.insertBefore(wrapper, weightBtn);
-        wrapper.appendChild(weightBtn);
+    // ── تنظيف أي wrapper قديم من النسخة السابقة ──
+    const oldWrapper = document.getElementById('lb-scope-weight-wrapper');
+    if (oldWrapper) {
+        const parent = oldWrapper.parentNode;
+        while (oldWrapper.firstChild) {
+            parent.insertBefore(oldWrapper.firstChild, oldWrapper);
+        }
+        oldWrapper.remove();
     }
 
+    // ── Stack عمودي حول زر المادة ──
+    let stack = document.getElementById('lb-title-stack');
+    if (!stack) {
+        stack = document.createElement('div');
+        stack.id = 'lb-title-stack';
+        stack.className = 'lb-title-stack';
+        titleBtn.parentNode.insertBefore(stack, titleBtn);
+        stack.appendChild(titleBtn);
+    }
+
+    // ── صف تحت زر المادة للزرّين ──
+    let row = document.getElementById('lb-controls-row');
+    if (!row) {
+        row = document.createElement('div');
+        row.id = 'lb-controls-row';
+        row.className = 'lb-controls-row';
+        stack.appendChild(row);
+    }
+
+    // ── حرّك زر الوزن جوه الصف ──
+    if (weightBtn.parentNode !== row) {
+        row.appendChild(weightBtn);
+    }
+
+    // ── أنشئ/هات زر النطاق ──
     let scopeBtn = document.getElementById('live-lb-scope-btn');
     if (!scopeBtn) {
         scopeBtn = document.createElement('button');
@@ -922,37 +975,29 @@ function attachScopeButtonToHeader() {
         scopeBtn.type = 'button';
         scopeBtn.className = 'lb-scope-header-btn';
         scopeBtn.title = 'حجم دائرة البحث';
-        wrapper.appendChild(scopeBtn);
+        row.appendChild(scopeBtn);
         scopeBtn.addEventListener('click', (e) => {
             e.stopPropagation();
             showScopePickerModal();
         });
     }
 
-    // نص الزر
+    // ── حدّث نص زر النطاق ──
     const label = SCOPE_LABELS[_currentScope] || _currentScope;
     const genderLabel = _currentGender === 'all' ? '' : ` ${GENDER_LABELS[_currentGender] || ''}`;
     scopeBtn.textContent = `${label}${genderLabel}`;
 
-    // ظهور/إخفاء
+    // ── ظهور/إخفاء الصف ──
     const visible = !!_currentSubject;
-    scopeBtn.style.display = visible ? 'inline-flex' : 'none';
+    row.style.display = visible ? 'flex' : 'none';
 
-    // flex متساوي عشان الاتنين يقسموا عرض زر المادة
-    wrapper.style.flex = '1 1 0';
-    wrapper.style.minWidth = '0';
-    scopeBtn.style.flex = '1 1 0';
-    scopeBtn.style.minWidth = '0';
-    weightBtn.style.flex = '1 1 0';
-    weightBtn.style.minWidth = '0';
-
-    // مزامنة العرض مع زر المادة
+    // ── عرض الصف = عرض زر المادة (عشان الزرّين مع بعض = نفس عرض زر المادة) ──
     if (visible) {
         requestAnimationFrame(() => {
             const w = titleBtn.offsetWidth;
             if (w > 0) {
-                wrapper.style.width = w + 'px';
-                wrapper.style.maxWidth = w + 'px';
+                row.style.width = w + 'px';
+                row.style.maxWidth = w + 'px';
             }
         });
     }
@@ -1120,7 +1165,7 @@ export async function showSubjectPickerModal() {
             <div class="spm-empty" style="display:flex;flex-direction:column;gap:12px;align-items:center;">
                 <span>🔒 سجل دخول عشان تشوف المواد</span>
                 <button type="button" class="spm-item all-option" data-open-login style="width:100%;justify-content:center;">
-                    <span>🔑 تسجيل الدخول</span>
+                    <span>🔑 تسجيل الدخول (HEX + الكود)</span>
                 </button>
             </div>
         `);
@@ -1147,7 +1192,7 @@ export async function showSubjectPickerModal() {
                 <div class="spm-empty" style="display:flex;flex-direction:column;gap:12px;align-items:center;">
                     <span>🔒 ${escapeHTML(err.message || 'سجل دخول من جديد')}</span>
                     <button type="button" class="spm-item all-option" data-open-login style="width:100%;justify-content:center;">
-                        <span>🔑 تسجيل الدخول</span>
+                        <span>🔑 تسجيل الدخول (HEX + الكود)</span>
                     </button>
                 </div>
             `);
