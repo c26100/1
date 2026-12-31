@@ -132,6 +132,7 @@ export function renderLiveLeaderboard(listEl, top5, currentDeviceId, fromCache =
         else if (source === 'cloud') { text = '☁️ سحابة'; cls = 'live-lb-status loaded'; }
         else if (fromCache || source === 'cache') { text = '📦 من الكاش'; cls = 'live-lb-status loaded'; }
         renderStatusWithRefresh(statusEl, text, cls, refresh);
+        watchLeaderboardLayout();
         return;
     }
 
@@ -153,6 +154,7 @@ export function renderLiveLeaderboard(listEl, top5, currentDeviceId, fromCache =
     else if (fromCache || source === 'cache') text = '📦 من الكاش';
 
     renderStatusWithRefresh(statusEl, text, cls, refresh);
+    watchLeaderboardLayout();
 }
 
 export function renderLeaderboardError(listEl, currentDeviceId, statusEl) {
@@ -188,6 +190,7 @@ export function renderLeaderboardError(listEl, currentDeviceId, statusEl) {
             });
         }
     }
+    watchLeaderboardLayout();
 }
 
 export async function loadLiveLeaderboard(listEl, currentDeviceId, statusEl = null, options = {}) {
@@ -320,6 +323,7 @@ export async function renderSubjectLeaderboard(listEl, subjectKey, statusEl = nu
             privacy
         };
         drawSubjectBoard(listEl, statusEl);
+        watchLeaderboardLayout();
     } catch (err) {
         if (isStale()) return;
         listEl.innerHTML = `<li class="live-lb-empty">${escapeHTML(err.message)}</li>`;
@@ -327,6 +331,189 @@ export async function renderSubjectLeaderboard(listEl, subjectKey, statusEl = nu
             statusEl.textContent = '⚠️';
             statusEl.className = 'live-lb-status error';
         }
+        watchLeaderboardLayout();
+    }
+}
+
+// ── تمدد لوحة الصدارة وتمدد الشاشة معاها (بدون scroll داخلي) ──
+
+function ensureExpandLeaderboardStyles() {
+    if (document.getElementById('lb-expand-style')) return;
+
+    const st = document.createElement('style');
+    st.id = 'lb-expand-style';
+    st.textContent = `
+        /* إزالة أي تمرير داخلي أو قيود ارتفاع من القائمة نفسها */
+        #liveLeaderboardList {
+            max-height: none !important;
+            height: auto !important;
+            overflow-y: visible !important;
+            overflow: visible !important;
+            flex: none !important;
+        }
+
+        /* أي حاوية مباشرة أو حول القائمة تتمدد */
+        div:has(> #liveLeaderboardList),
+        .live-lb-box,
+        .live-lb-card,
+        .live-lb-list,
+        .live-leaderboard,
+        .live-leaderboard-container,
+        .leaderboard-panel,
+        .leaderboard-section,
+        .leaderboard-card {
+            max-height: none !important;
+            height: auto !important;
+            overflow-y: visible !important;
+            overflow: visible !important;
+            flex: none !important;
+        }
+
+        /* لما لوحة الصدارة تكون معروضة، الشاشة الخارجية تتمدد وتعمل scroll للصفحة */
+        html.lb-expanded,
+        body.lb-expanded {
+            height: auto !important;
+            min-height: 100% !important;
+            overflow-y: auto !important;
+        }
+
+        body.lb-expanded #group-selection-screen,
+        body.lb-expanded #loading-overlay,
+        body.lb-expanded .screen,
+        body.lb-expanded .overlay,
+        body.lb-expanded .main-screen,
+        body.lb-expanded .main-panel,
+        body.lb-expanded .content-panel {
+            max-height: none !important;
+            height: auto !important;
+            min-height: 100% !important;
+            overflow-y: auto !important;
+            align-items: flex-start !important;
+            justify-content: flex-start !important;
+        }
+
+        /* لو فيه عنصر ثابت عالي بيحدد الارتفاع */
+        body.lb-expanded #loading-content,
+        body.lb-expanded .loading-content {
+            max-height: none !important;
+            height: auto !important;
+            overflow-y: visible !important;
+        }
+    `;
+    document.head.appendChild(st);
+}
+
+let _lbLayoutRaf = null;
+
+function expandLeaderboardLayout() {
+    const listEl = document.getElementById('liveLeaderboardList');
+    if (!listEl) return;
+
+    ensureExpandLeaderboardStyles();
+
+    document.documentElement.classList.add('lb-expanded');
+    document.body.classList.add('lb-expanded');
+
+    // 1) القائمة نفسها
+    listEl.style.maxHeight = 'none';
+    listEl.style.height = 'auto';
+    listEl.style.overflowY = 'visible';
+    listEl.style.overflow = 'visible';
+    listEl.style.flex = 'none';
+
+    // 2) الحاويات الداخلية حول القائمة (لحد الشاشة الخارجية)
+    let el = listEl.parentElement;
+    let topScreen = null;
+    const bodyEl = document.body;
+
+    while (el && el !== bodyEl && el !== document.documentElement) {
+        const isDirectScreen =
+            el.parentElement === bodyEl ||
+            /group-selection-screen|loading-overlay/i.test(el.id || '');
+
+        if (isDirectScreen) {
+            topScreen = el;
+        } else {
+            const cs = getComputedStyle(el);
+            const isScrollable = cs.overflowY === 'auto' || cs.overflowY === 'scroll';
+            const hasMaxH = cs.maxHeight && cs.maxHeight !== 'none';
+            const clipped = el.clientHeight > 0 && el.scrollHeight > el.clientHeight + 1;
+
+            if (isScrollable || hasMaxH || clipped) {
+                el.style.maxHeight = 'none';
+                el.style.height = 'auto';
+                el.style.overflowY = 'visible';
+                el.style.flex = 'none';
+            }
+        }
+        el = el.parentElement;
+    }
+
+    // 3) الشاشة الخارجية: تتمدد وتعمل scroll للصفحة كلها
+    if (topScreen) {
+        topScreen.style.maxHeight = 'none';
+        topScreen.style.height = 'auto';
+        topScreen.style.minHeight = '100%';
+        topScreen.style.overflowY = 'auto';
+        topScreen.style.alignItems = 'flex-start';
+        topScreen.style.justifyContent = 'flex-start';
+    }
+}
+
+function watchLeaderboardLayout() {
+    if (_lbLayoutRaf) cancelAnimationFrame(_lbLayoutRaf);
+    _lbLayoutRaf = requestAnimationFrame(() => {
+        _lbLayoutRaf = null;
+        expandLeaderboardLayout();
+    });
+}
+
+let _lbObserver = null;
+let _lbResizeObserver = null;
+
+function ensureLeaderboardObserver() {
+    const listEl = document.getElementById('liveLeaderboardList');
+    if (!listEl) return;
+
+    if (!_lbObserver) {
+        _lbObserver = new MutationObserver(() => {
+            watchLeaderboardLayout();
+        });
+    }
+    try {
+        _lbObserver.disconnect();
+        _lbObserver.observe(listEl, {
+            childList: true,
+            subtree: true,
+            characterData: true
+        });
+    } catch (e) {}
+
+    if (typeof ResizeObserver !== 'undefined' && !_lbResizeObserver) {
+        _lbResizeObserver = new ResizeObserver(() => {
+            watchLeaderboardLayout();
+        });
+    }
+    if (_lbResizeObserver) {
+        try {
+            _lbResizeObserver.disconnect();
+            _lbResizeObserver.observe(listEl);
+        } catch (e) {}
+    }
+}
+
+// استدعاء تلقائي أول مرة عند التحميل
+if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => {
+            ensureExpandLeaderboardStyles();
+            expandLeaderboardLayout();
+            ensureLeaderboardObserver();
+        });
+    } else {
+        ensureExpandLeaderboardStyles();
+        expandLeaderboardLayout();
+        ensureLeaderboardObserver();
     }
 }
 
@@ -376,7 +563,7 @@ function ensureAddGradesStyles() {
             from { opacity: 0; transform: scale(.92) translateY(8px); }
             to   { opacity: 1; transform: scale(1) translateY(0); }
         }
-        .agm-overlay { position: fixed; inset: 0; z-index: 1000000; background: rgba(0,0,0,.78); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; padding: 18px; direction: rtl; font-family: 'Segoe UI', Tahoma, sans-serif; }
+        .agm-overlay { position: fixed; inset: 0; z-index: 1000000; background: rgba(0,0,0,.78); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; padding: 18px; direction: rtl; font-family: 'Segoe UI', Tahoma, sans-serif; overflow-y: auto; }
         .agm-box { width: 100%; max-width: 420px; background: linear-gradient(165deg, #22252a 0%, #141518 100%); border: 1px solid rgba(255,204,0,.35); border-radius: 22px; padding: 20px 18px 16px; color: #fff; box-shadow: 0 25px 70px rgba(0,0,0,.85); animation: agmPop .22s cubic-bezier(.2,.9,.3,1.2); }
         .agm-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,204,0,.25); }
         .agm-header h3 { margin: 0; font-size: 16px; color: #ffcc00; font-weight: 800; }
@@ -610,6 +797,7 @@ function drawSubjectBoard(listEl, statusEl) {
             });
         }
     }
+    watchLeaderboardLayout();
 }
 
 function selectSubject(subjectKey) {
@@ -648,6 +836,7 @@ function selectWeight(weight) {
     const statusEl = document.getElementById('liveLeaderboardStatus');
     if (listEl && _currentSubject) {
         drawSubjectBoard(listEl, statusEl);
+        watchLeaderboardLayout();
     }
 }
 
@@ -657,13 +846,13 @@ function ensurePickerStyles() {
     st.id = 'subject-picker-style';
     st.textContent = `
         @keyframes spmPop { from{opacity:0;transform:scale(.92) translateY(8px)} to{opacity:1;transform:scale(1) translateY(0)} }
-        .spm-overlay { position:fixed; inset:0; z-index:999999; background:rgba(0,0,0,0.78); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); display:flex; align-items:center; justify-content:center; padding:18px; direction:rtl; font-family:'Segoe UI',Tahoma,sans-serif; }
+        .spm-overlay { position:fixed; inset:0; z-index:999999; background:rgba(0,0,0,0.78); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); display:flex; align-items:center; justify-content:center; padding:18px; direction:rtl; font-family:'Segoe UI',Tahoma,sans-serif; overflow-y:auto; }
         .spm-box { width:100%; max-width:400px; background:linear-gradient(165deg,#22252a 0%,#141518 100%); border:1px solid rgba(255,204,0,0.35); border-radius:22px; padding:20px 18px 16px; color:#fff; box-shadow:0 25px 70px rgba(0,0,0,0.85); animation:spmPop .22s cubic-bezier(.2,.9,.3,1.2); }
         .spm-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid rgba(255,204,0,0.25); }
         .spm-header h3 { margin:0; font-size:16px; color:#ffcc00; font-weight:800; }
         .spm-close { background:rgba(255,255,255,0.06); border:0; color:#bbb; width:32px; height:32px; border-radius:50%; cursor:pointer; font-size:15px; display:inline-flex; align-items:center; justify-content:center; }
         .spm-close:hover { background:rgba(255,255,255,0.12); color:#fff; }
-        .spm-list { display:flex; flex-direction:column; gap:8px; max-height:50vh; overflow-y:auto; }
+        .spm-list { display:flex; flex-direction:column; gap:8px; max-height:none; overflow-y:visible; }
         .spm-item { padding:14px 16px; border-radius:12px; border:1px solid rgba(255,255,255,0.1); background:rgba(255,255,255,0.04); color:#fff; font-weight:700; font-size:14px; cursor:pointer; font-family:inherit; text-align:right; transition:all 0.15s ease; display:flex; justify-content:space-between; align-items:center; }
         .spm-item:hover { background:rgba(255,204,0,0.15); border-color:#ffcc00; transform:translateX(-2px); }
         .spm-item.current { background:rgba(255,204,0,0.2); border-color:#ffcc00; }
@@ -731,7 +920,7 @@ export async function showSubjectPickerModal() {
             <div class="spm-empty" style="display:flex;flex-direction:column;gap:12px;align-items:center;">
                 <span>🔒 سجل دخول عشان تشوف المواد</span>
                 <button type="button" class="spm-item all-option" data-open-login style="width:100%;justify-content:center;">
-                    <span>🔑 تسجيل الدخول</span>
+                    <span>🔑 تسجيل الدخول (HEX + الكود)</span>
                 </button>
             </div>
         `);
@@ -758,7 +947,7 @@ export async function showSubjectPickerModal() {
                 <div class="spm-empty" style="display:flex;flex-direction:column;gap:12px;align-items:center;">
                     <span>🔒 ${escapeHTML(err.message || 'سجل دخول من جديد')}</span>
                     <button type="button" class="spm-item all-option" data-open-login style="width:100%;justify-content:center;">
-                        <span>🔑 تسجيل الدخول</span>
+                        <span>🔑 تسجيل الدخول (HEX + الكود)</span>
                     </button>
                 </div>
             `);
