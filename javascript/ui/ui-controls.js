@@ -206,7 +206,7 @@ export function showLockedGroupModal(hex, groupLetter = '') {
                     background:linear-gradient(135deg,#25D366 0%,#1ebe5d 100%);
                     color:#04260f;font-weight:800;font-size:13.5px;cursor:pointer;
                     font-family:inherit;margin-bottom:8px;
-                ">✅ استخدام HEX الحساب (${escapeHTML(loginHex)}) كـ HEX دائم</button>
+                ">✅ استخدام ID الحساب (${escapeHTML(loginHex)}) كـ ID دائم</button>
                 <button id="locked-switch-account-btn" class="lgm-login-btn" type="button" style="
                     width:100%;padding:10px 12px;border-radius:11px;
                     border:1px solid rgba(255,204,0,0.45);
