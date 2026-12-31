@@ -21,8 +21,8 @@ import { showAccountModal } from './subjects-account.js';
 
 let _currentSubject = null;
 let _currentWeight = 100;
-let _board = null;      // آخر رد من السيرفر للمادة الحالية
-let _boardRequest = 0;  // لتجاهل الردود القديمة
+let _board = null;
+let _boardRequest = 0;
 
 export function getCurrentLeaderboardSubject() { return _currentSubject; }
 export function getCurrentLeaderboardWeight() { return _currentWeight; }
@@ -248,10 +248,6 @@ function mergeLeaderboardEntries(entries = []) {
     return Array.from(map.values()).sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0));
 }
 
-// ════════════════════════════════════════════════════
-// 🆕 لوحة صدارة المواد
-// ════════════════════════════════════════════════════
-
 export async function renderSubjectLeaderboard(listEl, subjectKey, statusEl = null) {
     if (!listEl) return;
     const request = ++_boardRequest;
@@ -267,7 +263,7 @@ export async function renderSubjectLeaderboard(listEl, subjectKey, statusEl = nu
     try {
         const board = await api('board', { subject: subjectKey });
         if (isStale()) return;
-        _board = { ...board, key: subjectKey };
+        _board = { ...(board || {}), entries: Array.isArray(board?.entries) ? board.entries : [], key: subjectKey };
         drawSubjectBoard(listEl, statusEl);
     } catch (err) {
         if (isStale()) return;
@@ -279,27 +275,56 @@ export async function renderSubjectLeaderboard(listEl, subjectKey, statusEl = nu
     }
 }
 
-const scores = _board.entries
-    .map(e => ({ ...e, score: weightInfo.compute(e) }))
-    .sort((a, b) => b.score - a.score);
+function drawSubjectBoard(listEl, statusEl) {
+    if (!_board || !Array.isArray(_board.entries)) return;
+    const weightInfo = getWeightInfo(_currentWeight);
+    const isCombined = _board.key === ALL_SUBJECTS_KEY;
+    const subjectCount = Number(_board.subjectCount) || 1;
+    const maxScore = weightInfo.value * (isCombined ? subjectCount : 1);
+    const viewerPrivate = Boolean(_board.viewerPrivate);
 
-listEl.innerHTML = scores.map((e, i) => {
-    const rankClass = i < 3 ? `lb-rank-${i + 1}` : '';
-    const cur = e.isMe ? 'lb-current' : '';
+    const scores = _board.entries
+        .map(e => ({ ...e, score: weightInfo.compute(e) }))
+        .sort((a, b) => b.score - a.score);
 
-    // إنت تشوف اسمك دايماً؛ والآخرين يظهروا "مخفي" فقط لو فعّلت إخفاء الأسماء عندك
-    const hideOtherNamesForMe = !e.isMe && viewerPrivate;
-    const label = hideOtherNamesForMe ? '🔒 مخفي' : escapeHTML(e.name);
-    const subjectCount = isCombined && !hideOtherNamesForMe
-        ? ` <span class="lb-subject-count">(${e.subjects} مواد)</span>`
-        : '';
+    if (!scores.length) {
+        listEl.innerHTML = `<li class="live-lb-empty">لا توجد درجات لهذه المادة بعد 📚</li>`;
+    } else {
+        listEl.innerHTML = scores.map((e, i) => {
+            const rankClass = i < 3 ? `lb-rank-${i + 1}` : '';
+            const cur = e.isMe ? 'lb-current' : '';
+            const hideForMe = !e.isMe && viewerPrivate;
+            const label = hideForMe ? '🔒 مخفي' : escapeHTML(e.name || '');
+            const subjectCountText = isCombined && !hideForMe
+                ? ` <span class="lb-subject-count">(${e.subjects} مواد)</span>`
+                : '';
+            return `<li class="live-lb-item ${rankClass} ${cur}" style="animation-delay:${Math.min(i * 20, 500)}ms">
+                <span class="live-lb-rank">${rankBadge(i)}</span>
+                <span class="live-lb-name">${label}${subjectCountText}</span>
+                <span class="live-lb-score">${escapeHTML(e.score)} / ${maxScore}</span>
+            </li>`;
+        }).join('');
+    }
 
-    return `<li class="live-lb-item ${rankClass} ${cur}" style="animation-delay:${Math.min(i * 20, 500)}ms">
-        <span class="live-lb-rank">${rankBadge(i)}</span>
-        <span class="live-lb-name">${label}${subjectCount}</span>
-        <span class="live-lb-score">${escapeHTML(e.score)} / ${maxScore}</span>
-    </li>`;
-}).join('');
+    if (statusEl) {
+        const modeText = isCombined ? '📊 جميع المواد' : `📚 ${_board.key}`;
+        statusEl.innerHTML = `
+            <span>${modeText} • من ${weightInfo.value} • ${scores.length} طالب</span>
+            <button type="button" class="lb-privacy-btn" title="الخصوصية والأصدقاء">⚙️</button>
+        `;
+        statusEl.className = 'live-lb-status loaded';
+
+        const privacyBtn = statusEl.querySelector('.lb-privacy-btn');
+        if (privacyBtn) {
+            privacyBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                showAccountModal(_board.key || _currentSubject, () => {
+                    if (_currentSubject) renderSubjectLeaderboard(listEl, _currentSubject, statusEl);
+                });
+            });
+        }
+    }
+}
 
 function selectSubject(subjectKey) {
     _currentSubject = subjectKey || null;
