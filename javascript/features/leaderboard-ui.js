@@ -24,6 +24,33 @@ let _currentWeight = 100;
 let _board = null;
 let _boardRequest = 0;
 
+const PRIVACY_LABELS = {
+    private: '🔒 Private',
+    public: '🌐 Public',
+    over: '👁️ Over public',
+    friends: '👥 Friends'
+};
+
+function privacyCacheKey(subjectKey) {
+    return `lb_privacy_${String(subjectKey || '')}`;
+}
+
+function readCachedPrivacy(subjectKey) {
+    try {
+        const val = localStorage.getItem(privacyCacheKey(subjectKey));
+        return val && PRIVACY_LABELS[val] ? val : '';
+    } catch (e) {
+        return '';
+    }
+}
+
+function writeCachedPrivacy(subjectKey, privacy) {
+    try {
+        if (!subjectKey || !PRIVACY_LABELS[privacy]) return;
+        localStorage.setItem(privacyCacheKey(subjectKey), privacy);
+    } catch (e) {}
+}
+
 export function getCurrentLeaderboardSubject() { return _currentSubject; }
 export function getCurrentLeaderboardWeight() { return _currentWeight; }
 
@@ -248,6 +275,21 @@ function mergeLeaderboardEntries(entries = []) {
     return Array.from(map.values()).sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0));
 }
 
+async function fetchSubjectPrivacy(subjectKey) {
+    if (!getToken() || !subjectKey) return '';
+    try {
+        const prof = await api('profile', { subject: subjectKey });
+        const list = Array.isArray(prof?.subjects) ? prof.subjects : [];
+        const section = list.find(s => s.subject === subjectKey) || list[0];
+        const privacy = section && section.privacy ? String(section.privacy) : '';
+        if (privacy && PRIVACY_LABELS[privacy]) {
+            writeCachedPrivacy(subjectKey, privacy);
+            return privacy;
+        }
+    } catch (_) {}
+    return '';
+}
+
 export async function renderSubjectLeaderboard(listEl, subjectKey, statusEl = null) {
     if (!listEl) return;
     const request = ++_boardRequest;
@@ -261,9 +303,18 @@ export async function renderSubjectLeaderboard(listEl, subjectKey, statusEl = nu
     }
 
     try {
-        const board = await api('board', { subject: subjectKey });
+        const [board, fetchedPrivacy] = await Promise.all([
+            api('board', { subject: subjectKey }),
+            fetchSubjectPrivacy(subjectKey)
+        ]);
         if (isStale()) return;
-        _board = { ...(board || {}), entries: Array.isArray(board?.entries) ? board.entries : [], key: subjectKey };
+        const privacy = fetchedPrivacy || board?.privacy || readCachedPrivacy(subjectKey);
+        _board = {
+            ...(board || {}),
+            entries: Array.isArray(board?.entries) ? board.entries : [],
+            key: subjectKey,
+            privacy
+        };
         drawSubjectBoard(listEl, statusEl);
     } catch (err) {
         if (isStale()) return;
@@ -307,10 +358,16 @@ function drawSubjectBoard(listEl, statusEl) {
     }
 
     if (statusEl) {
+        const currentSubjectKey = _board.key || _currentSubject;
+        const privKey = _board.privacy || readCachedPrivacy(currentSubjectKey);
+        const privBadge = privKey
+            ? `<span class="lb-privacy-badge" data-privacy="${escapeHTML(privKey)}">${escapeHTML(PRIVACY_LABELS[privKey])}</span>`
+            : '';
+
         const modeText = isCombined ? '📊 جميع المواد' : `📚 ${_board.key}`;
         statusEl.innerHTML = `
             <span>${modeText} • من ${weightInfo.value} • ${scores.length} طالب</span>
-            <button type="button" class="lb-privacy-btn" title="الخصوصية والأصدقاء">⚙️</button>
+            <span class="lb-privacy-wrap">${privBadge}<button type="button" class="lb-privacy-btn" title="الخصوصية والأصدقاء">⚙️</button></span>
         `;
         statusEl.className = 'live-lb-status loaded';
 
@@ -318,7 +375,7 @@ function drawSubjectBoard(listEl, statusEl) {
         if (privacyBtn) {
             privacyBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
-                showAccountModal(_board.key || _currentSubject, () => {
+                showAccountModal(currentSubjectKey, () => {
                     if (_currentSubject) renderSubjectLeaderboard(listEl, _currentSubject, statusEl);
                 });
             });
@@ -387,6 +444,8 @@ function ensurePickerStyles() {
         .spm-back:hover { background:rgba(255,255,255,0.12); color:#fff; }
         .spm-empty { text-align:center; color:#888; padding:20px; font-size:13px; }
         .spm-item.all-option { border-color:rgba(255,204,0,0.5); background:rgba(255,204,0,0.08); }
+        .lb-privacy-wrap { display:inline-flex; align-items:center; gap:6px; }
+        .lb-privacy-badge { font-size:11px; padding:2px 7px; border-radius:999px; background:rgba(255,204,0,0.14); border:1px solid rgba(255,204,0,0.35); color:#ffcc00; font-weight:700; white-space:nowrap; }
     `;
     document.head.appendChild(st);
 }
