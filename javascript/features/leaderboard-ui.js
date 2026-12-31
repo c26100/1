@@ -24,6 +24,8 @@ const WHATSAPP_NUMBER = '201556081322';
 
 let _currentSubject = null;
 let _currentWeight = 100;
+let _currentScope = 'batch';   // group | group_plus | batch
+let _currentGender = 'all';    // all | female | male
 let _board = null;
 let _boardRequest = 0;
 
@@ -33,6 +35,18 @@ const PRIVACY_LABELS = {
     friends: '👥 Friends',
     public: '🌐 Public',
     over: '👁️ Over public'
+};
+
+const SCOPE_LABELS = {
+    group: '👥 جروبي',
+    group_plus: '🏫 جروبي + جروب المحاضرات',
+    batch: '🎓 الدفعة'
+};
+
+const GENDER_LABELS = {
+    all: 'All',
+    female: '♀️',
+    male: '♂️'
 };
 
 function privacyCacheKey(subjectKey) {
@@ -311,7 +325,11 @@ export async function renderSubjectLeaderboard(listEl, subjectKey, statusEl = nu
 
     try {
         const [board, fetchedPrivacy] = await Promise.all([
-            api('board', { subject: subjectKey }),
+            api('board', {
+                subject: subjectKey,
+                scope: _currentScope,
+                gender: _currentGender
+            }),
             fetchSubjectPrivacy(subjectKey)
         ]);
         if (isStale()) return;
@@ -343,7 +361,6 @@ function ensureExpandLeaderboardStyles() {
     const st = document.createElement('style');
     st.id = 'lb-expand-style';
     st.textContent = `
-        /* إزالة أي تمرير داخلي أو قيود ارتفاع من القائمة نفسها */
         #liveLeaderboardList {
             max-height: none !important;
             height: auto !important;
@@ -352,7 +369,6 @@ function ensureExpandLeaderboardStyles() {
             flex: none !important;
         }
 
-        /* أي حاوية مباشرة أو حول القائمة تتمدد */
         div:has(> #liveLeaderboardList),
         .live-lb-box,
         .live-lb-card,
@@ -369,7 +385,6 @@ function ensureExpandLeaderboardStyles() {
             flex: none !important;
         }
 
-        /* لما لوحة الصدارة تكون معروضة، الشاشة الخارجية تتمدد وتعمل scroll للصفحة */
         html.lb-expanded,
         body.lb-expanded {
             height: auto !important;
@@ -392,7 +407,6 @@ function ensureExpandLeaderboardStyles() {
             justify-content: flex-start !important;
         }
 
-        /* لو فيه عنصر ثابت عالي بيحدد الارتفاع */
         body.lb-expanded #loading-content,
         body.lb-expanded .loading-content {
             max-height: none !important;
@@ -414,14 +428,12 @@ function expandLeaderboardLayout() {
     document.documentElement.classList.add('lb-expanded');
     document.body.classList.add('lb-expanded');
 
-    // 1) القائمة نفسها
     listEl.style.maxHeight = 'none';
     listEl.style.height = 'auto';
     listEl.style.overflowY = 'visible';
     listEl.style.overflow = 'visible';
     listEl.style.flex = 'none';
 
-    // 2) الحاويات الداخلية حول القائمة (لحد الشاشة الخارجية)
     let el = listEl.parentElement;
     let topScreen = null;
     const bodyEl = document.body;
@@ -449,7 +461,6 @@ function expandLeaderboardLayout() {
         el = el.parentElement;
     }
 
-    // 3) الشاشة الخارجية: تتمدد وتعمل scroll للصفحة كلها
     if (topScreen) {
         topScreen.style.maxHeight = 'none';
         topScreen.style.height = 'auto';
@@ -502,7 +513,6 @@ function ensureLeaderboardObserver() {
     }
 }
 
-// استدعاء تلقائي أول مرة عند التحميل
 if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', () => {
@@ -749,7 +759,7 @@ function drawSubjectBoard(listEl, statusEl) {
             const rankClass = i < 3 ? `lb-rank-${i + 1}` : '';
             const cur = e.isMe ? 'lb-current' : '';
             const hideForMe = !e.isMe && viewerPrivate;
-            const label = hideForMe ? ' ' : escapeHTML(e.name || '');
+            const label = hideForMe ? '🔒 مخفي' : escapeHTML(e.name || '');
             const subjectCountText = isCombined && !hideForMe
                 ? ` <span class="lb-subject-count">(${e.subjects} مواد)</span>`
                 : '';
@@ -768,16 +778,29 @@ function drawSubjectBoard(listEl, statusEl) {
             ? `<span class="lb-privacy-badge" data-privacy="${escapeHTML(privKey)}">${escapeHTML(PRIVACY_LABELS[privKey] || privKey)}</span>`
             : '';
 
+        const scopeLabel =
+            (SCOPE_LABELS[_currentScope] || _currentScope) +
+            (_currentGender === 'all' ? '' : ` ${GENDER_LABELS[_currentGender] || ''}`);
+
         const modeText = isCombined ? '📊 جميع المواد' : `📚 ${_board.key}`;
         statusEl.innerHTML = `
             <span>${modeText} • من ${weightInfo.value} • ${scores.length} طالب</span>
             <span class="lb-privacy-wrap">
+                <button type="button" class="lb-scope-btn" title="حجم دائرة البحث">${scopeLabel}</button>
                 ${privBadge}
                 <button type="button" class="lb-privacy-btn" title="الخصوصية والأصدقاء">⚙️</button>
                 <button type="button" class="lb-add-grades-btn" title="إضافة درجات" aria-label="إضافة درجات">➕</button>
             </span>
         `;
         statusEl.className = 'live-lb-status loaded';
+
+        const scopeBtn = statusEl.querySelector('.lb-scope-btn');
+        if (scopeBtn) {
+            scopeBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                showScopePickerModal();
+            });
+        }
 
         const privacyBtn = statusEl.querySelector('.lb-privacy-btn');
         if (privacyBtn) {
@@ -862,10 +885,89 @@ function ensurePickerStyles() {
         .spm-back:hover { background:rgba(255,255,255,0.12); color:#fff; }
         .spm-empty { text-align:center; color:#888; padding:20px; font-size:13px; }
         .spm-item.all-option { border-color:rgba(255,204,0,0.5); background:rgba(255,204,0,0.08); }
-        .lb-privacy-wrap { display:inline-flex; align-items:center; gap:6px; }
+        .lb-privacy-wrap { display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap; justify-content:flex-end; }
         .lb-privacy-badge { font-size:11px; padding:2px 7px; border-radius:999px; background:rgba(255,204,0,0.14); border:1px solid rgba(255,204,0,0.35); color:#ffcc00; font-weight:700; white-space:nowrap; }
+        .lb-scope-btn { font-size:11px; padding:3px 8px; border-radius:999px; background:rgba(255,204,0,0.14); border:1px solid rgba(255,204,0,0.35); color:#ffcc00; font-weight:700; white-space:nowrap; cursor:pointer; font-family:inherit; line-height:1.2; }
+        .lb-scope-btn:hover { background:rgba(255,204,0,0.25); color:#fff; }
+        .spm-gender-row { display:flex; gap:8px; margin-top:12px; }
+        .spm-gender-btn { flex:1; padding:10px; border-radius:12px; border:1px solid rgba(255,255,255,0.15); background:rgba(255,255,255,0.04); color:#ccc; font-weight:800; font-size:13px; cursor:pointer; font-family:inherit; }
+        .spm-gender-btn.active { background:rgba(255,204,0,0.2); border-color:#ffcc00; color:#ffcc00; }
+        .spm-gender-btn:hover { background:rgba(255,255,255,0.1); color:#fff; }
+        .spm-scope-hint { font-size:11px; color:#888; line-height:1.5; margin-bottom:10px; text-align:right; }
     `;
     document.head.appendChild(st);
+}
+
+export function showScopePickerModal() {
+    const existing = document.getElementById('scope-picker-modal');
+    if (existing) existing.remove();
+
+    ensurePickerStyles();
+
+    let selectedGender = _currentGender;
+
+    const overlay = document.createElement('div');
+    overlay.id = 'scope-picker-modal';
+    overlay.className = 'spm-overlay';
+    const box = document.createElement('div');
+    box.className = 'spm-box';
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+
+    const close = () => overlay.remove();
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+
+    const scopeItems = Object.entries(SCOPE_LABELS).map(([val, label]) =>
+        `<button type="button" class="spm-item${_currentScope === val ? ' current' : ''}" data-scope="${val}">
+            <span>${label}</span>
+            <span class="spm-item-icon">${val === 'group' ? '👥' : val === 'group_plus' ? '🏫' : '🎓'}</span>
+        </button>`
+    ).join('');
+
+    const render = () => {
+        box.innerHTML = `
+            <div class="spm-header">
+                <h3>🎯 حجم دائرة البحث</h3>
+                <button type="button" class="spm-close" data-close>✖</button>
+            </div>
+            <div class="spm-scope-hint">
+                اختار الجنس أولاً (اختياري) ثم اضغط على مستوى المقارنة — التنفيذ فوري.
+            </div>
+            <div class="spm-list">${scopeItems}</div>
+            <div class="spm-gender-row">
+                <button type="button" class="spm-gender-btn${selectedGender === 'all' ? ' active' : ''}" data-gender="all">All</button>
+                <button type="button" class="spm-gender-btn${selectedGender === 'female' ? ' active' : ''}" data-gender="female">♀️</button>
+                <button type="button" class="spm-gender-btn${selectedGender === 'male' ? ' active' : ''}" data-gender="male">♂️</button>
+            </div>
+        `;
+
+        box.querySelector('[data-close]').addEventListener('click', close);
+
+        box.querySelectorAll('.spm-gender-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                selectedGender = btn.dataset.gender;
+                box.querySelectorAll('.spm-gender-btn').forEach(b => {
+                    b.classList.toggle('active', b.dataset.gender === selectedGender);
+                });
+            });
+        });
+
+        box.querySelectorAll('[data-scope]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                _currentScope = btn.dataset.scope;
+                _currentGender = selectedGender;
+                close();
+
+                const listEl = document.getElementById('liveLeaderboardList');
+                const statusEl = document.getElementById('liveLeaderboardStatus');
+                if (listEl && _currentSubject) {
+                    renderSubjectLeaderboard(listEl, _currentSubject, statusEl).catch(() => {});
+                }
+            });
+        });
+    };
+
+    render();
 }
 
 export async function showSubjectPickerModal() {
