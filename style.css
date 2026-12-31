@@ -370,17 +370,6 @@ html, body {
   transition: transform 0.25s ease, text-shadow 0.25s ease;
 }
 
-.group-label {
-  font-size: clamp(0.65rem, 1.8vw, 0.85rem);
-  color: #cccccc;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  white-space: nowrap;
-  width: 100%;
-  text-align: center;
-  line-height: 1.2;
-}
-
 @media (hover: none) {
   .group-btn:active {
     transform: scale(0.96); border-color: #ffcc00;
