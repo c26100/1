@@ -1,14 +1,15 @@
 // ============================================
-// subjects-account.js - تسجيل الدخول + الخصوصية + الأصدقاء
+// subjects-account.js - تسجيل الدخول + الخصوصية + الأصدقاء + Close Friends
 // ============================================
 import { escapeHTML, getStaticHexId } from '../core/utils.js';
 import { api, login, logout, getToken } from './subjects-scores.js';
 
 const LEVEL_LABELS = {
     private: 'Private - لا حد يشوف اسمى ولا عايز اشوف اسم حد',
+    close: 'Close friends only - أصحابي المقربين بس',
+    friends: 'Friends - أصحابي بس',
     public: 'Public - العادي',
     over: 'Over public - الكل يشوف اسمي حتى اللي مقدرش أشوف اسمه',
-    friends: 'Friends - أصحابي بس',
 };
 
 function ensureStyles() {
@@ -21,11 +22,16 @@ function ensureStyles() {
         .sac-loading-bar { display:none; position:absolute; top:0; left:0; right:0; height:3px; background:linear-gradient(90deg,#ffcc00,#ff9800,#ffcc00); background-size:200% 100%; animation:sacLoad 1s linear infinite; border-radius:22px 22px 0 0; }
         @keyframes sacLoad { from{background-position:200% 0} to{background-position:-200% 0} }
         .sac-box h3 { margin:0 0 12px; color:#ffcc00; font-size:16px; }
-        .sac-box h4 { margin:16px 0 8px; color:#ffcc00; }
+        .sac-box h4 { margin:14px 0 8px; color:#ffcc00; font-size:14px; }
+        .sac-box h5 { margin:10px 0 6px; color:#ffcc00; font-size:12px; font-weight:800; }
         .sac-box input, .sac-box select { width:100%; box-sizing:border-box; padding:11px; margin-bottom:8px; border-radius:10px; border:1px solid rgba(255,255,255,.15); background:#25272c; color:#fff; font-family:inherit; font-size:14px; }
         .sac-box button { padding:9px 14px; border-radius:10px; border:1px solid rgba(255,204,0,.5); background:rgba(255,204,0,.12); color:#fff; font-family:inherit; font-weight:700; cursor:pointer; }
         .sac-row { display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px; }
         .sac-error { color:#ff7b7b; min-height:18px; margin:6px 0; }
+        .sac-section { margin-bottom:10px; padding-bottom:10px; border-bottom:1px dashed rgba(255,255,255,.08); }
+        .sac-section:last-child { border-bottom:0; }
+        .sac-section-hint { font-size:11px; color:#888; margin-bottom:6px; line-height:1.5; }
+        .sac-empty-hint { font-size:11px; color:#666; padding:4px 0; margin-bottom:4px; }
         .sac-friend-search { margin-bottom:8px; position:relative; }
         .sac-friend-search input { margin-bottom:0 !important; }
         .sac-suggestions { display:none; margin-top:6px; background:#25272c; border:1px solid rgba(255,255,255,.15); border-radius:10px; overflow:hidden; max-height:180px; overflow-y:auto; }
@@ -79,8 +85,10 @@ export function showAccountModal(subject = '', onClose = () => {}) {
         const map = {};
         content.querySelectorAll('.sac-friend-search').forEach(wrap => {
             const s = wrap.dataset.subject;
+            const mode = wrap.dataset.mode || 'friend';
+            const key = `${s}|${mode}`;
             const inp = wrap.querySelector('input');
-            if (inp) map[s] = inp.value;
+            if (inp) map[key] = inp.value;
         });
         return map;
     }
@@ -88,8 +96,10 @@ export function showAccountModal(subject = '', onClose = () => {}) {
     function restoreSearchValues(map) {
         content.querySelectorAll('.sac-friend-search').forEach(wrap => {
             const s = wrap.dataset.subject;
+            const mode = wrap.dataset.mode || 'friend';
+            const key = `${s}|${mode}`;
             const inp = wrap.querySelector('input');
-            if (inp && map[s]) inp.value = map[s];
+            if (inp && map[key]) inp.value = map[key];
         });
     }
 
@@ -128,18 +138,45 @@ export function showAccountModal(subject = '', onClose = () => {}) {
     function renderProfile(me) {
         const sections = (me.subjects || []).map(s => {
             const title = s.subject === '__ALL__' ? 'جميع المواد' : s.subject;
+
+            const closeFriendsHtml = (s.closeFriends || []).length
+                ? (s.closeFriends || []).map(p => person(s.subject, p, [['removeCloseFriend', 'حذف']])).join('')
+                : '<div class="sac-empty-hint">مفيش أصدقاء مقربين لحد الآن</div>';
+
+            const closeIncomingHtml = (s.closeIncoming || []).length
+                ? `<div class="sac-section-hint">👋 حددوك صديق مقرب (هتشوف أسماؤهم): ${(s.closeIncoming || []).map(p => escapeHTML(p.name || p.hex)).join(' • ')}</div>`
+                : '';
+
             return `
             <h4>📚 ${escapeHTML(title)}</h4>
             <select data-privacy="${escapeHTML(s.subject)}">
                 ${Object.entries(LEVEL_LABELS).map(([v, t]) =>
                     `<option value="${v}"${v === s.privacy ? ' selected' : ''}>${t}</option>`).join('')}
             </select>
-            ${s.incoming.map(p => person(s.subject, p, [['addFriend', 'قبول'], ['removeFriend', 'رفض']])).join('')}
-            ${s.friends.map(p => person(s.subject, p, [['removeFriend', 'حذف']])).join('')}
-            ${s.outgoing.map(p => person(s.subject, p, [['removeFriend', 'إلغاء الطلب']])).join('')}
-            <div class="sac-friend-search" data-subject="${escapeHTML(s.subject)}">
-                <input data-friend-input placeholder="🔍 ابحث بالاسم الحقيقي..." autocomplete="off">
-                <div class="sac-suggestions"></div>
+
+            <div class="sac-section">
+                <h5>🤝 Close friends (${(s.closeFriends || []).length})</h5>
+                <div class="sac-section-hint">
+                    لو خصوصيتك "Close friends only"، دول اللي هيشوفوا اسمك.<br>
+                    وكمان هم هيشوفوا اسمك دايماً لو خصوصيتك Close حتى لو مش أصحابك.
+                </div>
+                ${closeFriendsHtml}
+                ${closeIncomingHtml}
+                <div class="sac-friend-search" data-subject="${escapeHTML(s.subject)}" data-mode="close">
+                    <input data-friend-input placeholder="🤝 أضف صديق مقرب..." autocomplete="off">
+                    <div class="sac-suggestions"></div>
+                </div>
+            </div>
+
+            <div class="sac-section">
+                <h5>👥 Friends (${(s.friends || []).length})</h5>
+                ${s.incoming.map(p => person(s.subject, p, [['addFriend', 'قبول'], ['removeFriend', 'رفض']])).join('')}
+                ${s.friends.map(p => person(s.subject, p, [['removeFriend', 'حذف']])).join('')}
+                ${s.outgoing.map(p => person(s.subject, p, [['removeFriend', 'إلغاء الطلب']])).join('')}
+                <div class="sac-friend-search" data-subject="${escapeHTML(s.subject)}" data-mode="friend">
+                    <input data-friend-input placeholder="🔍 ابحث بالاسم الحقيقي..." autocomplete="off">
+                    <div class="sac-suggestions"></div>
+                </div>
             </div>`;
         }).join('');
 
@@ -197,6 +234,9 @@ export function showAccountModal(subject = '', onClose = () => {}) {
 
         content.querySelectorAll('.sac-friend-search').forEach(wrap => {
             const subjectKey = wrap.dataset.subject;
+            const mode = wrap.dataset.mode || 'friend';
+            const addAction = mode === 'close' ? 'addCloseFriend' : 'addFriend';
+
             const input = wrap.querySelector('input');
             const sugg = wrap.querySelector('.sac-suggestions');
             let timer = null;
@@ -219,7 +259,7 @@ export function showAccountModal(subject = '', onClose = () => {}) {
                 lastQuery = '';
                 const searchVals = captureSearchValues();
                 setBusy(true);
-                api('addFriend', { subject: subjectKey, hex })
+                api(addAction, { subject: subjectKey, hex })
                     .then(res => {
                         let payload = res;
                         if (subject && payload && Array.isArray(payload.subjects)) {

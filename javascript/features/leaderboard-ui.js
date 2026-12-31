@@ -9,15 +9,18 @@ import {
     getPendingScoreUpload,
     flushPendingScore
 } from './leaderboard-core.js';
-import { escapeHTML, getDeviceId } from '../core/utils.js';
+import { escapeHTML, getDeviceId, getStaticHexId } from '../core/utils.js';
 import {
     api,
     getToken,
     getWeightInfo,
     SCORE_WEIGHTS,
-    ALL_SUBJECTS_KEY
+    ALL_SUBJECTS_KEY,
+    getLoginHex
 } from './subjects-scores.js';
 import { showAccountModal } from './subjects-account.js';
+
+const WHATSAPP_NUMBER = '201556081322';
 
 let _currentSubject = null;
 let _currentWeight = 100;
@@ -26,9 +29,10 @@ let _boardRequest = 0;
 
 const PRIVACY_LABELS = {
     private: '🔒 Private',
+    close: '🤝 Close friends only',
+    friends: '👥 Friends',
     public: '🌐 Public',
-    over: '👁️ Over public',
-    friends: '👥 Friends'
+    over: '👁️ Over public'
 };
 
 function privacyCacheKey(subjectKey) {
@@ -326,6 +330,219 @@ export async function renderSubjectLeaderboard(listEl, subjectKey, statusEl = nu
     }
 }
 
+// ── إضافة درجات (مودال + إرسال واتساب) ────────────────
+
+function escapeSqlString(v) {
+    return String(v ?? '').replace(/'/g, "''");
+}
+
+function sanitizeFloatInput(raw) {
+    let s = String(raw ?? '')
+        .replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+        .replace(/[^0-9.]/g, '');
+
+    const firstDot = s.indexOf('.');
+    if (firstDot !== -1) {
+        s = s.slice(0, firstDot + 1) + s.slice(firstDot + 1).replace(/\./g, '');
+    }
+    return s;
+}
+
+function parseGradeValue(raw, label, min, max) {
+    const s = String(raw ?? '').trim();
+    if (!s) throw new Error(`${label}: اكتب الرقم`);
+
+    if (!/^(?:\d+\.?\d*|\.\d+)$/.test(s)) {
+        throw new Error(`${label}: أرقام عشرية فقط`);
+    }
+
+    const n = Number(s);
+    if (!Number.isFinite(n)) {
+        throw new Error(`${label}: رقم غير صحيح`);
+    }
+    if (n < min || n > max) {
+        throw new Error(`${label}: لازم يكون بين ${min} و ${max}`);
+    }
+    return n;
+}
+
+function ensureAddGradesStyles() {
+    if (document.getElementById('add-grades-style')) return;
+
+    const st = document.createElement('style');
+    st.id = 'add-grades-style';
+    st.textContent = `
+        @keyframes agmPop {
+            from { opacity: 0; transform: scale(.92) translateY(8px); }
+            to   { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .agm-overlay { position: fixed; inset: 0; z-index: 1000000; background: rgba(0,0,0,.78); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; padding: 18px; direction: rtl; font-family: 'Segoe UI', Tahoma, sans-serif; }
+        .agm-box { width: 100%; max-width: 420px; background: linear-gradient(165deg, #22252a 0%, #141518 100%); border: 1px solid rgba(255,204,0,.35); border-radius: 22px; padding: 20px 18px 16px; color: #fff; box-shadow: 0 25px 70px rgba(0,0,0,.85); animation: agmPop .22s cubic-bezier(.2,.9,.3,1.2); }
+        .agm-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,204,0,.25); }
+        .agm-header h3 { margin: 0; font-size: 16px; color: #ffcc00; font-weight: 800; }
+        .agm-close { background: rgba(255,255,255,.06); border: 0; color: #bbb; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; }
+        .agm-close:hover { background: rgba(255,255,255,.12); color: #fff; }
+        .agm-meta { font-size: 12px; color: #9aa0a6; line-height: 1.6; margin-bottom: 12px; }
+        .agm-meta b { color: #ffcc00; }
+        .agm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .agm-field { display: flex; flex-direction: column; gap: 5px; }
+        .agm-field label { font-size: 12px; color: #bbb; font-weight: 700; }
+        .agm-field small { color: #777; font-size: 10px; }
+        .agm-field-full { grid-column: 1 / -1; }
+        .agm-input { width: 100%; box-sizing: border-box; padding: 12px 10px; border-radius: 12px; border: 1px solid rgba(255,255,255,.15); background: #0f1012; color: #fff; font-family: inherit; font-size: 16px; font-weight: 700; direction: ltr; text-align: center; outline: none; }
+        .agm-input:focus { border-color: #ffcc00; box-shadow: 0 0 0 2px rgba(255,204,0,.15); }
+        .agm-select { direction: rtl; text-align: right; padding: 12px 12px; font-size: 14px; cursor: pointer; }
+        .agm-select option { background: #1a1c20; color: #fff; }
+        .agm-error { color: #ff7b7b; min-height: 18px; margin: 10px 0 4px; font-size: 12px; text-align: center; }
+        .agm-actions { display: flex; gap: 8px; margin-top: 10px; }
+        .agm-submit, .agm-cancel { flex: 1; padding: 12px 10px; border-radius: 12px; font-family: inherit; font-weight: 800; font-size: 14px; cursor: pointer; transition: all .15s ease; }
+        .agm-submit { border: 1px solid rgba(37,211,102,.6); background: linear-gradient(135deg, #25D366 0%, #1ebe5d 100%); color: #04260f; }
+        .agm-submit:hover { filter: brightness(1.05); transform: translateY(-1px); }
+        .agm-submit:active { transform: scale(.98); }
+        .agm-cancel { border: 1px solid rgba(255,255,255,.15); background: rgba(255,255,255,.06); color: #ccc; }
+        .agm-cancel:hover { background: rgba(255,255,255,.12); color: #fff; }
+        .lb-add-grades-btn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; border: 1px solid rgba(37,211,102,.5); background: rgba(37,211,102,.12); color: #8df0b0; font-size: 14px; cursor: pointer; padding: 0; line-height: 1; }
+        .lb-add-grades-btn:hover { background: rgba(37,211,102,.25); color: #fff; }
+    `;
+    document.head.appendChild(st);
+}
+
+export function showAddGradesModal(subjectKey = _currentSubject) {
+    const subject = subjectKey || _currentSubject;
+
+    if (!subject || subject === ALL_SUBJECTS_KEY) {
+        alert('اختار مادة محددة الأول (مش "جميع المواد") عشان تضيف درجات.');
+        return;
+    }
+
+    document.getElementById('add-grades-modal')?.remove();
+    ensureAddGradesStyles();
+
+    const privacyRaw =
+        (_board && _board.key === subject && _board.privacy)
+            ? _board.privacy
+            : (readCachedPrivacy(subject) || 'private');
+
+    const privacy = PRIVACY_LABELS[privacyRaw] ? privacyRaw : 'private';
+
+    let hex = '';
+    try {
+        hex = getLoginHex() || getStaticHexId() || '';
+    } catch (e) {}
+
+    if (!hex) {
+        alert('HEX مش موجود — سجل دخول الأول.');
+        return;
+    }
+
+    const privacyOptions = Object.entries(PRIVACY_LABELS)
+        .map(([val, label]) =>
+            `<option value="${val}"${val === privacy ? ' selected' : ''}>${label}</option>`
+        ).join('');
+
+    const overlay = document.createElement('div');
+    overlay.id = 'add-grades-modal';
+    overlay.className = 'agm-overlay';
+
+    overlay.innerHTML = `
+        <div class="agm-box">
+            <div class="agm-header">
+                <h3>➕ إضافة درجات</h3>
+                <button type="button" class="agm-close" data-close>✖</button>
+            </div>
+
+            <div class="agm-meta">
+                المادة: <b>${escapeHTML(subject)}</b><br>
+                HEX: <b style="direction:ltr;display:inline-block">${escapeHTML(hex)}</b>
+            </div>
+
+            <div class="agm-grid">
+                <div class="agm-field">
+                    <label>ميد 1</label>
+                    <small>0 إلى 30</small>
+                    <input class="agm-input" data-field="mid1" type="text" inputmode="decimal" placeholder="0" autocomplete="off">
+                </div>
+                <div class="agm-field">
+                    <label>ميد 2</label>
+                    <small>0 إلى 20</small>
+                    <input class="agm-input" data-field="mid2" type="text" inputmode="decimal" placeholder="0" autocomplete="off">
+                </div>
+                <div class="agm-field">
+                    <label>نشاط</label>
+                    <small>0 إلى 10</small>
+                    <input class="agm-input" data-field="activities" type="text" inputmode="decimal" placeholder="0" autocomplete="off">
+                </div>
+                <div class="agm-field">
+                    <label>فاينال</label>
+                    <small>0 إلى 40</small>
+                    <input class="agm-input" data-field="final" type="text" inputmode="decimal" placeholder="0" autocomplete="off">
+                </div>
+                <div class="agm-field agm-field-full">
+                    <label>الخصوصية</label>
+                    <small>مين يقدر يشوف الدرجة</small>
+                    <select class="agm-input agm-select" data-field="privacy">
+                        ${privacyOptions}
+                    </select>
+                </div>
+            </div>
+
+            <div class="agm-error" data-error></div>
+
+            <div class="agm-actions">
+                <button type="button" class="agm-submit" data-send>📲 إرسال النتيجة واتساب</button>
+                <button type="button" class="agm-cancel" data-close>إلغاء</button>
+            </div>
+        </div>
+    `;
+
+    document.body.appendChild(overlay);
+
+    let close = () => {};
+    const onKey = (e) => {
+        if (e.key === 'Escape') { e.preventDefault(); close(); }
+    };
+    close = () => { document.removeEventListener('keydown', onKey); overlay.remove(); };
+    document.addEventListener('keydown', onKey);
+
+    overlay.querySelectorAll('[data-close]').forEach(btn => btn.addEventListener('click', close));
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+
+    overlay.querySelectorAll('.agm-input').forEach(inp => {
+        if (inp.tagName === 'SELECT') return;
+        inp.addEventListener('input', () => {
+            const cleaned = sanitizeFloatInput(inp.value);
+            if (inp.value !== cleaned) inp.value = cleaned;
+        });
+    });
+
+    const sendBtn = overlay.querySelector('[data-send]');
+    sendBtn.addEventListener('click', () => {
+        const errEl = overlay.querySelector('[data-error]');
+        errEl.textContent = '';
+        try {
+            const mid1 = parseGradeValue(overlay.querySelector('[data-field="mid1"]').value, 'ميد 1', 0, 30);
+            const mid2 = parseGradeValue(overlay.querySelector('[data-field="mid2"]').value, 'ميد 2', 0, 20);
+            const activities = parseGradeValue(overlay.querySelector('[data-field="activities"]').value, 'نشاط', 0, 10);
+            const final = parseGradeValue(overlay.querySelector('[data-field="final"]').value, 'فاينال', 0, 40);
+
+            const privacyEl = overlay.querySelector('[data-field="privacy"]');
+            const privacyValue = privacyEl ? privacyEl.value : privacy;
+            const finalPrivacy = PRIVACY_LABELS[privacyValue] ? privacyValue : 'private';
+
+            const sql =
+`INSERT INTO grades (subject, hex, activities, mid1, mid2, final, privacy, student_comment)
+VALUES
+('${escapeSqlString(subject)}', '${escapeSqlString(hex)}', ${activities}, ${mid1}, ${mid2}, ${final}, '${escapeSqlString(finalPrivacy)}', '')`;
+
+            const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(sql)}`;
+            window.open(waUrl, '_blank', 'noopener,noreferrer');
+            close();
+        } catch (err) {
+            errEl.textContent = err.message;
+        }
+    });
+}
+
 function drawSubjectBoard(listEl, statusEl) {
     if (!_board || !Array.isArray(_board.entries)) return;
     const weightInfo = getWeightInfo(_currentWeight);
@@ -361,13 +578,17 @@ function drawSubjectBoard(listEl, statusEl) {
         const currentSubjectKey = _board.key || _currentSubject;
         const privKey = _board.privacy || readCachedPrivacy(currentSubjectKey);
         const privBadge = privKey
-            ? `<span class="lb-privacy-badge" data-privacy="${escapeHTML(privKey)}">${escapeHTML(PRIVACY_LABELS[privKey])}</span>`
+            ? `<span class="lb-privacy-badge" data-privacy="${escapeHTML(privKey)}">${escapeHTML(PRIVACY_LABELS[privKey] || privKey)}</span>`
             : '';
 
         const modeText = isCombined ? '📊 جميع المواد' : `📚 ${_board.key}`;
         statusEl.innerHTML = `
             <span>${modeText} • من ${weightInfo.value} • ${scores.length} طالب</span>
-            <span class="lb-privacy-wrap">${privBadge}<button type="button" class="lb-privacy-btn" title="الخصوصية والأصدقاء">⚙️</button></span>
+            <span class="lb-privacy-wrap">
+                ${privBadge}
+                <button type="button" class="lb-privacy-btn" title="الخصوصية والأصدقاء">⚙️</button>
+                <button type="button" class="lb-add-grades-btn" title="إضافة درجات" aria-label="إضافة درجات">➕</button>
+            </span>
         `;
         statusEl.className = 'live-lb-status loaded';
 
@@ -378,6 +599,14 @@ function drawSubjectBoard(listEl, statusEl) {
                 showAccountModal(currentSubjectKey, () => {
                     if (_currentSubject) renderSubjectLeaderboard(listEl, _currentSubject, statusEl);
                 });
+            });
+        }
+
+        const addGradesBtn = statusEl.querySelector('.lb-add-grades-btn');
+        if (addGradesBtn) {
+            addGradesBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                showAddGradesModal(_board.key || _currentSubject);
             });
         }
     }
@@ -476,23 +705,14 @@ export async function showSubjectPickerModal() {
             <div class="spm-list">${listHtml}</div>
             ${_currentSubject ? `<button type="button" class="spm-back" data-back-game>↩ رجوع للعبة</button>` : ''}
         `;
-
         box.querySelector('[data-close]').addEventListener('click', close);
         box.querySelectorAll('[data-subject]').forEach(btn => {
-            btn.addEventListener('click', () => {
-                close();
-                selectSubject(btn.dataset.subject);
-            });
+            btn.addEventListener('click', () => { close(); selectSubject(btn.dataset.subject); });
         });
-        box.querySelector('[data-back-game]')?.addEventListener('click', () => {
-            close();
-            selectSubject(null);
-        });
+        box.querySelector('[data-back-game]')?.addEventListener('click', () => { close(); selectSubject(null); });
         box.querySelector('[data-open-login]')?.addEventListener('click', () => {
             close();
-            showAccountModal('', () => {
-                showSubjectPickerModal();
-            });
+            showAccountModal('', () => { showSubjectPickerModal(); });
         });
     };
 
@@ -558,15 +778,11 @@ export function showWeightPickerModal() {
     document.body.appendChild(overlay);
 
     const close = () => overlay.remove();
-
     box.querySelectorAll('[data-close]').forEach(el => el.addEventListener('click', close));
     overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
 
     box.querySelectorAll('[data-weight]').forEach(btn => {
-        btn.addEventListener('click', () => {
-            close();
-            selectWeight(btn.dataset.weight);
-        });
+        btn.addEventListener('click', () => { close(); selectWeight(btn.dataset.weight); });
     });
 }
 
@@ -578,10 +794,7 @@ export function wireSubjectPickerButton() {
     const btn = document.getElementById('live-lb-title-btn');
     if (!btn) return;
     _subjectPickerWired = true;
-    btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        showSubjectPickerModal();
-    });
+    btn.addEventListener('click', (e) => { e.stopPropagation(); showSubjectPickerModal(); });
 }
 
 export function wireWeightPickerButton() {
