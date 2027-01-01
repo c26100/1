@@ -72,6 +72,15 @@ export function showAccountModal(subject = '', onClose = () => {}, options = {})
     let busy = false;
     let profileSeq = 0;
 
+    // ✅ تخزين HEX بعيد عن الـ DOM
+    let hexMap = new Map();
+    let hexCounter = 0;
+    function nextHexId(hex) {
+        const id = 'h' + (++hexCounter);
+        hexMap.set(id, hex);
+        return id;
+    }
+
     function setBusy(on) {
         busy = !!on;
         bar.style.display = busy ? 'block' : 'none';
@@ -139,15 +148,21 @@ export function showAccountModal(subject = '', onClose = () => {}, options = {})
         };
     }
 
+    // ✅ مفيش HEX ظاهر في الليبل
     function person(subjectKey, p, buttons) {
-        const label = p.name || 'مستخدم';
-        const actions = buttons.map(([action, text]) =>
-            `<button data-action="${action}" data-subject="${escapeHTML(subjectKey)}" data-hex="${escapeHTML(p.hex)}">${text}</button>`
-        ).join(' ');
+        const label = p.name ? p.name : 'مستخدم';
+        const actions = buttons.map(([action, text]) => {
+            const hid = nextHexId(p.hex);
+            return `<button data-action="${action}" data-subject="${escapeHTML(subjectKey)}" data-hex-id="${hid}">${text}</button>`;
+        }).join(' ');
         return `<div class="sac-row"><span>${escapeHTML(label)}</span><span>${actions}</span></div>`;
     }
 
     function renderProfile(me) {
+        // ✅ تصفير الـ HEX map مع كل render
+        hexMap.clear();
+        hexCounter = 0;
+
         const sections = (me.subjects || []).map(s => {
             const title = s.subject === '__ALL__' ? 'جميع المواد' : s.subject;
 
@@ -155,6 +170,7 @@ export function showAccountModal(subject = '', onClose = () => {}, options = {})
                 ? (s.closeFriends || []).map(p => person(s.subject, p, [['removeCloseFriend', 'حذف']])).join('')
                 : '<div class="sac-empty-hint">مفيش أصدقاء مقربين لحد الآن</div>';
 
+            // ✅ مفيش fallback للـ hex
             const closeIncomingHtml = (s.closeIncoming || []).length
                 ? `<div class="sac-section-hint">👋 حددوك صديق مقرب (هتشوف أسماؤهم): ${(s.closeIncoming || []).map(p => escapeHTML(p.name || 'مستخدم')).join(' • ')}</div>`
                 : '';
@@ -192,8 +208,9 @@ export function showAccountModal(subject = '', onClose = () => {}, options = {})
             </div>`;
         }).join('');
 
+        // ✅ الهيدر بيعرض الاسم بس (أو hex لو مفيش اسم — ده HEX بتاعك إنت)
         content.innerHTML = `
-            <h3>⚙️ ${escapeHTML(me.name || 'حسابي')}</h3>
+            <h3>⚙️ ${escapeHTML(me.name || me.hex || 'حسابي')}</h3>
             ${sections || '<div>مفيش مواد متاحة لك</div>'}
             <div class="sac-error"></div>
             <div class="sac-row"><button data-logout>خروج</button><button data-close>تم</button></div>`;
@@ -228,7 +245,8 @@ export function showAccountModal(subject = '', onClose = () => {}, options = {})
                 const searchVals = captureSearchValues();
                 setBusy(true);
                 try {
-                    const res = await api(el.dataset.action, { subject: el.dataset.subject, hex: el.dataset.hex });
+                    const hex = hexMap.get(el.dataset.hexId);
+                    const res = await api(el.dataset.action, { subject: el.dataset.subject, hex });
                     let payload = res;
                     if (subject && payload && Array.isArray(payload.subjects)) {
                         payload = { ...payload, subjects: payload.subjects.filter(s => s.subject === subject) };
@@ -304,15 +322,19 @@ export function showAccountModal(subject = '', onClose = () => {}, options = {})
                     }
                     currentItems = students;
                     activeIdx = -1;
+                    // ✅ شيلنا HEX من الاقتراحات
                     sugg.innerHTML = students.map((st, i) =>
-                        `<button type="button" class="sac-sugg-item${st.isMe ? ' is-me' : ''}" data-hex="${escapeHTML(st.hex)}" data-idx="${i}"${st.isMe ? ' disabled' : ''}>
+                        `<button type="button" class="sac-sugg-item${st.isMe ? ' is-me' : ''}" data-idx="${i}"${st.isMe ? ' disabled' : ''}>
                             <span class="sac-sugg-name">${escapeHTML(st.name || 'مستخدم')}${st.isMe ? '<span class="sac-sugg-you"> (أنت)</span>' : ''}</span>
                         </button>`
                     ).join('');
                     sugg.querySelectorAll('.sac-sugg-item').forEach(btn => {
                         if (btn.disabled) return;
                         btn.onmousedown = (e) => e.preventDefault();
-                        btn.onclick = () => pickItem(btn.dataset.hex);
+                        btn.onclick = () => {
+                            const item = currentItems[Number(btn.dataset.idx)];
+                            if (item && !item.isMe) pickItem(item.hex);
+                        };
                         btn.onmouseenter = () => {
                             activeIdx = Number(btn.dataset.idx);
                             highlight();
