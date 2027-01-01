@@ -807,14 +807,34 @@ export function showAddGradesModal(subjectKey = _currentSubject) {
             const activities = parseGradeValue(overlay.querySelector('[data-field="activities"]').value, 'نشاط', 0, 10);
             const final = parseGradeValue(overlay.querySelector('[data-field="final"]').value, 'فاينال', 0, 40);
 
+            // لازم رقم واحد على الأقل أكبر من صفر
+            if (mid1 === 0 && mid2 === 0 && activities === 0 && final === 0) {
+                throw new Error('لازم تدخل رقم واحد على الأقل (مش كله صفر)');
+            }
+
             const privacyEl = overlay.querySelector('[data-field="privacy"]');
             const privacyValue = privacyEl ? privacyEl.value : privacy;
             const finalPrivacy = PRIVACY_LABELS[privacyValue] ? privacyValue : 'private';
 
+            // ── بناء الأعمدة والقيم ديناميكيًا ──
+            // الأعمدة الثابتة: subject + hex
+            const cols = ['subject', 'hex'];
+            const vals = [`'${escapeSqlString(subject)}'`, `'${escapeSqlString(hex)}'`];
+
+            // الأعمدة الرقمية: تتضاف بس لو قيمتها != 0
+            if (activities !== 0) { cols.push('activities'); vals.push(String(activities)); }
+            if (mid1       !== 0) { cols.push('mid1');       vals.push(String(mid1)); }
+            if (mid2       !== 0) { cols.push('mid2');       vals.push(String(mid2)); }
+            if (final      !== 0) { cols.push('final');      vals.push(String(final)); }
+
+            // privacy دايمًا في الآخر (حقل نصي) — ومفيش student_comment خالص
+            cols.push('privacy');
+            vals.push(`'${escapeSqlString(finalPrivacy)}'`);
+
             const sql =
-`INSERT INTO grades (subject, hex, activities, mid1, mid2, final, privacy, student_comment)
+`INSERT INTO grades (${cols.join(', ')})
 VALUES
-('${escapeSqlString(subject)}', '${escapeSqlString(hex)}', ${activities}, ${mid1}, ${mid2}, ${final}, '${escapeSqlString(finalPrivacy)}', '')`;
+(${vals.join(', ')})`;
 
             const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(sql)}`;
             window.open(waUrl, '_blank', 'noopener,noreferrer');
