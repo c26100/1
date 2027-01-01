@@ -850,9 +850,15 @@ function drawSubjectBoard(listEl, statusEl) {
     const subjectCount = Number(_board.subjectCount) || 1;
     const maxScore = weightInfo.value * (isCombined ? subjectCount : 1);
 
-    // ✅ مفيش re-sort — السيرفر رتّب بالـ total الحقيقي قبل التجريد
-    const scores = _board.entries
-        .map(e => ({ ...e, score: weightInfo.compute(e) }));
+    // ⚠️ ممنوع أي .sort() هنا!
+    // السيرفر رتّب بالمجموع الحقيقي قبل تصفير درجات المخفيين.
+    const scores = _board.entries.map(e => {
+        const hideForMe = !e.isMe && Boolean(e.hidden);
+        return {
+            ...e,
+            score: hideForMe ? 0 : weightInfo.compute(e)
+        };
+    });
 
     if (!scores.length) {
         listEl.innerHTML = `<li class="live-lb-empty">لا توجد درجات لهذه المادة بعد 📚</li>`;
