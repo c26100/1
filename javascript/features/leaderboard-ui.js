@@ -632,7 +632,7 @@ function sanitizeFloatInput(raw) {
 
 function parseGradeValue(raw, label, min, max) {
     const s = String(raw ?? '').trim();
-    if (!s) throw new Error(`${label}: اكتب الرقم`);
+    if (!s) return 0; // ← فاضي = صفر (مش خطأ)
 
     if (!/^(?:\d+\.?\d*|\.\d+)$/.test(s)) {
         throw new Error(`${label}: أرقام عشرية فقط`);
