@@ -5,9 +5,9 @@ import { escapeHTML, getStaticHexId } from '../core/utils.js';
 import { api, login, logout, getToken, getLoginHex } from './subjects-scores.js';
 
 const LEVEL_LABELS = {
-    private: 'Private - لا حد يشوف اسمى ولا عايز اشوف اسم حد',
+    private: 'Private',
     close: 'Close friends Only',
-    friends: 'Friends - علاقه متبادله',
+    friends: 'Friends',
     public: 'Public'
 };
 
