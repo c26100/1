@@ -8,8 +8,7 @@ const LEVEL_LABELS = {
     private: 'Private - لا حد يشوف اسمى ولا عايز اشوف اسم حد',
     close: 'Close friends Only',
     friends: 'Friends - علاقه متبادله',
-    public: 'Public',
-    over: 'Over public - حتى اللي مقدرش أشوف اسمه',
+    public: 'Public'
 };
 
 function ensureStyles() {
