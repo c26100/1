@@ -325,7 +325,7 @@ export function showAccountModal(subject = '', onClose = () => {}, options = {})
                     // ✅ شيلنا HEX من الاقتراحات
                     sugg.innerHTML = students.map((st, i) =>
                         `<button type="button" class="sac-sugg-item${st.isMe ? ' is-me' : ''}" data-idx="${i}"${st.isMe ? ' disabled' : ''}>
-                            <span class="sac-sugg-name">${escapeHTML(st.name || 'مستخدم')}${st.isMe ? '<span class="sac-sugg-you"> (أنت)</span>' : ''}</span>
+                            <span class="sac-sugg-name">${escapeHTML(st.name)}${st.isMe ? '<span class="sac-sugg-you"> (أنت)</span>' : ''}</span>
                         </button>`
                     ).join('');
                     sugg.querySelectorAll('.sac-sugg-item').forEach(btn => {
