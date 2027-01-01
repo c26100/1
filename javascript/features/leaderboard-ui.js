@@ -1,5 +1,5 @@
 // ============================================
-// leaderboard-ui.js - دوال عرض القوائم وتحديث الواجهة
+// leaderboard-ui.js
 // ============================================
 
 import {
@@ -56,6 +56,8 @@ function privacyCacheKey(subjectKey) {
 function readCachedPrivacy(subjectKey) {
     try {
         const val = localStorage.getItem(privacyCacheKey(subjectKey));
+        // ✅ إصلاح: تعريف normalized قبل استخدامه
+        const normalized = val === 'over' ? 'public' : val;
         return normalized && PRIVACY_LABELS[normalized] ? normalized : '';
     } catch (e) {
         return '';

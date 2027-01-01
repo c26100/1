@@ -1,5 +1,5 @@
 // ============================================
-// subjects-account.js - تسجيل الدخول + الخصوصية + الأصدقاء + Close Friends
+// subjects-account.js
 // ============================================
 import { escapeHTML, getStaticHexId } from '../core/utils.js';
 import { api, login, logout, getToken, getLoginHex } from './subjects-scores.js';
@@ -148,9 +148,9 @@ export function showAccountModal(subject = '', onClose = () => {}, options = {})
         };
     }
 
-    // ✅ مفيش HEX ظاهر في الليبل
-    function person(subjectKey, p, buttons) {
-        const label = p.name ;
+    // ✅ مفيش HEX ظاهر في الليبل + علامة prefix اختيارية (⏳ للطلبات المعلقة)
+    function person(subjectKey, p, buttons, prefix = '') {
+        const label = p.name ? `${prefix}${p.name}` : `${prefix}مستخدم`;
         const actions = buttons.map(([action, text]) => {
             const hid = nextHexId(p.hex);
             return `<button data-action="${action}" data-subject="${escapeHTML(subjectKey)}" data-hex-id="${hid}">${text}</button>`;
@@ -172,7 +172,7 @@ export function showAccountModal(subject = '', onClose = () => {}, options = {})
 
             // ✅ مفيش fallback للـ hex
             const closeIncomingHtml = (s.closeIncoming || []).length
-                ? `<div class="sac-section-hint">👋 حددوك صديق مقرب (هتشوف أسماؤهم): ${(s.closeIncoming || []).map(p => escapeHTML(p.name)).join(' • ')}</div>`
+                ? `<div class="sac-section-hint">👋 حددوك صديق مقرب (هتشوف أسماؤهم): ${(s.closeIncoming || []).map(p => escapeHTML(p.name || 'مستخدم')).join(' • ')}</div>`
                 : '';
 
             return `
@@ -200,7 +200,7 @@ export function showAccountModal(subject = '', onClose = () => {}, options = {})
                 <h5>👥 Friends (${(s.friends || []).length})</h5>
                 ${s.incoming.map(p => person(s.subject, p, [['addFriend', 'قبول'], ['removeFriend', 'رفض']])).join('')}
                 ${s.friends.map(p => person(s.subject, p, [['removeFriend', 'حذف']])).join('')}
-                ${s.outgoing.map(p => person(s.subject, p, [['removeFriend', 'إلغاء الطلب']])).join('')}
+                ${s.outgoing.map(p => person(s.subject, p, [['removeFriend', 'إلغاء الطلب']], '⏳ ')).join('')}
                 <div class="sac-friend-search" data-subject="${escapeHTML(s.subject)}" data-mode="friend">
                     <input data-friend-input placeholder="🔍 ابحث بالاسم الحقيقي..." autocomplete="off">
                     <div class="sac-suggestions"></div>
@@ -325,7 +325,7 @@ export function showAccountModal(subject = '', onClose = () => {}, options = {})
                     // ✅ شيلنا HEX من الاقتراحات
                     sugg.innerHTML = students.map((st, i) =>
                         `<button type="button" class="sac-sugg-item${st.isMe ? ' is-me' : ''}" data-idx="${i}"${st.isMe ? ' disabled' : ''}>
-                            <span class="sac-sugg-name">${escapeHTML(st.name)}${st.isMe ? '<span class="sac-sugg-you"> (أنت)</span>' : ''}</span>
+                            <span class="sac-sugg-name">${escapeHTML(st.name || 'مستخدم')}${st.isMe ? '<span class="sac-sugg-you"> (أنت)</span>' : ''}</span>
                         </button>`
                     ).join('');
                     sugg.querySelectorAll('.sac-sugg-item').forEach(btn => {
