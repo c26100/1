@@ -150,7 +150,7 @@ export function showAccountModal(subject = '', onClose = () => {}, options = {})
 
     // ✅ مفيش HEX ظاهر في الليبل
     function person(subjectKey, p, buttons) {
-        const label = p.name ? p.name : 'مستخدم';
+        const label = p.name ;
         const actions = buttons.map(([action, text]) => {
             const hid = nextHexId(p.hex);
             return `<button data-action="${action}" data-subject="${escapeHTML(subjectKey)}" data-hex-id="${hid}">${text}</button>`;
@@ -172,7 +172,7 @@ export function showAccountModal(subject = '', onClose = () => {}, options = {})
 
             // ✅ مفيش fallback للـ hex
             const closeIncomingHtml = (s.closeIncoming || []).length
-                ? `<div class="sac-section-hint">👋 حددوك صديق مقرب (هتشوف أسماؤهم): ${(s.closeIncoming || []).map(p => escapeHTML(p.name || 'مستخدم')).join(' • ')}</div>`
+                ? `<div class="sac-section-hint">👋 حددوك صديق مقرب (هتشوف أسماؤهم): ${(s.closeIncoming || []).map(p => escapeHTML(p.name)).join(' • ')}</div>`
                 : '';
 
             return `
