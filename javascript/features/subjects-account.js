@@ -41,7 +41,6 @@ function ensureStyles() {
         .sac-sugg-item.is-me { opacity:.6; cursor:default; }
         .sac-sugg-you { font-size:11px; color:#ffcc00; margin-inline-start:4px; }
         .sac-sugg-name { font-weight:700; }
-        .sac-sugg-hex { font-family:monospace; font-size:11px; color:#888; direction:ltr; }
         .sac-sugg-empty { padding:12px; text-align:center; color:#888; font-size:12px; }
         .sac-login-hint { font-size:11px; color:#9aa0a6; margin-bottom:10px; line-height:1.6; }
     `;
@@ -141,7 +140,7 @@ export function showAccountModal(subject = '', onClose = () => {}, options = {})
     }
 
     function person(subjectKey, p, buttons) {
-        const label = p.name ? `${p.name} (${p.hex})` : p.hex;
+        const label = p.name || 'مستخدم';
         const actions = buttons.map(([action, text]) =>
             `<button data-action="${action}" data-subject="${escapeHTML(subjectKey)}" data-hex="${escapeHTML(p.hex)}">${text}</button>`
         ).join(' ');
@@ -157,7 +156,7 @@ export function showAccountModal(subject = '', onClose = () => {}, options = {})
                 : '<div class="sac-empty-hint">مفيش أصدقاء مقربين لحد الآن</div>';
 
             const closeIncomingHtml = (s.closeIncoming || []).length
-                ? `<div class="sac-section-hint">👋 حددوك صديق مقرب (هتشوف أسماؤهم): ${(s.closeIncoming || []).map(p => escapeHTML(p.name || p.hex)).join(' • ')}</div>`
+                ? `<div class="sac-section-hint">👋 حددوك صديق مقرب (هتشوف أسماؤهم): ${(s.closeIncoming || []).map(p => escapeHTML(p.name || 'مستخدم')).join(' • ')}</div>`
                 : '';
 
             return `
@@ -194,7 +193,7 @@ export function showAccountModal(subject = '', onClose = () => {}, options = {})
         }).join('');
 
         content.innerHTML = `
-            <h3>⚙️ ${escapeHTML(me.name || me.hex)}</h3>
+            <h3>⚙️ ${escapeHTML(me.name || 'حسابي')}</h3>
             ${sections || '<div>مفيش مواد متاحة لك</div>'}
             <div class="sac-error"></div>
             <div class="sac-row"><button data-logout>خروج</button><button data-close>تم</button></div>`;
@@ -307,8 +306,7 @@ export function showAccountModal(subject = '', onClose = () => {}, options = {})
                     activeIdx = -1;
                     sugg.innerHTML = students.map((st, i) =>
                         `<button type="button" class="sac-sugg-item${st.isMe ? ' is-me' : ''}" data-hex="${escapeHTML(st.hex)}" data-idx="${i}"${st.isMe ? ' disabled' : ''}>
-                            <span class="sac-sugg-name">${escapeHTML(st.name)}${st.isMe ? '<span class="sac-sugg-you"> (أنت)</span>' : ''}</span>
-                            <span class="sac-sugg-hex">${escapeHTML(st.hex)}</span>
+                            <span class="sac-sugg-name">${escapeHTML(st.name || 'مستخدم')}${st.isMe ? '<span class="sac-sugg-you"> (أنت)</span>' : ''}</span>
                         </button>`
                     ).join('');
                     sugg.querySelectorAll('.sac-sugg-item').forEach(btn => {
