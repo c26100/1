@@ -29,12 +29,12 @@ let _currentGender = 'all';    // all | female | male
 let _board = null;
 let _boardRequest = 0;
 
+// ✅ 'over' اتشال
 const PRIVACY_LABELS = {
     private: '🔒 Private',
     close: '🤝 Close friends only',
     friends: '👥 Friends',
-    public: '🌐 Public',
-    over: '👁️ Over public'
+    public: '🌐 Public'
 };
 
 const SCOPE_LABELS = {
@@ -56,7 +56,9 @@ function privacyCacheKey(subjectKey) {
 function readCachedPrivacy(subjectKey) {
     try {
         const val = localStorage.getItem(privacyCacheKey(subjectKey));
-        return val && PRIVACY_LABELS[val] ? val : '';
+        // ✅ 'over' القديم → 'public'
+        const normalized = val === 'over' ? 'public' : val;
+        return normalized && PRIVACY_LABELS[normalized] ? normalized : '';
     } catch (e) {
         return '';
     }
@@ -303,9 +305,11 @@ async function fetchSubjectPrivacy(subjectKey) {
         const list = Array.isArray(prof?.subjects) ? prof.subjects : [];
         const section = list.find(s => s.subject === subjectKey) || list[0];
         const privacy = section && section.privacy ? String(section.privacy) : '';
-        if (privacy && PRIVACY_LABELS[privacy]) {
-            writeCachedPrivacy(subjectKey, privacy);
-            return privacy;
+        // ✅ 'over' القديم → 'public'
+        const normalized = privacy === 'over' ? 'public' : privacy;
+        if (normalized && PRIVACY_LABELS[normalized]) {
+            writeCachedPrivacy(subjectKey, normalized);
+            return normalized;
         }
     } catch (_) {}
     return '';
@@ -473,12 +477,11 @@ function expandLeaderboardLayout() {
 
 // ── الوضع العرضي: الجزء الأول على الشمال، ولوحة الصدارة أعمدة بتملى الشاشة ──
 
-const LB_COL_WIDTH = 340; // العرض العادي للعمود (قلله لو عايز أعمدة أكتر)
+const LB_COL_WIDTH = 340;
 const lbWideQuery = typeof window !== 'undefined'
     ? window.matchMedia('(orientation: landscape) and (min-width: 560px)')
     : null;
 
-// يشيل الأعمدة الإضافية؛ keep=false لما القائمة تترسم من جديد (القديم يترمي)
 function joinLbColumns(listEl, keep = true) {
     const row = listEl.parentElement;
     row.classList.remove('lb-fill');
@@ -500,7 +503,6 @@ function layoutLbColumns() {
     screen.classList.add('lb-wide');
     if (section.parentElement !== screen) screen.appendChild(section);
 
-    // امسح الـ inline styles بتاعة التمدد الرأسي
     [screen, card, section, row, listEl].forEach(el => {
         ['height', 'minHeight', 'maxHeight', 'overflow', 'overflowY', 'flex', 'alignItems', 'justifyContent']
             .forEach(prop => { el.style[prop] = ''; });
@@ -513,14 +515,12 @@ function layoutLbColumns() {
     const itemH = Math.max(...items.map(li => li.offsetHeight));
     const perCol = Math.max(1, Math.floor((listEl.clientHeight + gap) / (itemH + gap)));
 
-    // الأعمدة الكاملة + عمود زيادة لو الباقي نص عمود أو أكتر = round
     const maxCols = Math.max(1, Math.round(row.clientWidth / LB_COL_WIDTH));
     const cols = Math.min(maxCols, Math.ceil(items.length / perCol));
     const fits = items.length <= perCol * cols;
 
     let start = 0;
     for (let c = 0; c < cols; c++) {
-        // آخر عمود ياخد الباقي؛ لو كله يدخل نوزّع بالتساوي
         const count = c === cols - 1 ? items.length - start
             : fits ? Math.ceil((items.length - start) / (cols - c)) : perCol;
         if (c > 0) {
@@ -553,7 +553,7 @@ function watchLeaderboardLayout() {
             restoreLbColumns();
             expandLeaderboardLayout();
         }
-        _lbObserver?.takeRecords(); // تجاهل التغييرات اللي إحنا عملناها
+        _lbObserver?.takeRecords();
     });
 }
 
@@ -632,7 +632,7 @@ function sanitizeFloatInput(raw) {
 
 function parseGradeValue(raw, label, min, max) {
     const s = String(raw ?? '').trim();
-    if (!s) return 0; // ← فاضي = صفر (مش خطأ)
+    if (!s) return 0;
 
     if (!/^(?:\d+\.?\d*|\.\d+)$/.test(s)) {
         throw new Error(`${label}: أرقام عشرية فقط`);
@@ -705,7 +705,10 @@ export function showAddGradesModal(subjectKey = _currentSubject) {
             ? _board.privacy
             : (readCachedPrivacy(subject) || 'private');
 
-    const privacy = PRIVACY_LABELS[privacyRaw] ? privacyRaw : 'private';
+    // ✅ 'over' القديم → 'public'
+    const privacy = PRIVACY_LABELS[privacyRaw]
+        ? privacyRaw
+        : (privacyRaw === 'over' ? 'public' : 'private');
 
     let hex = '';
     try {
@@ -807,7 +810,6 @@ export function showAddGradesModal(subjectKey = _currentSubject) {
             const activities = parseGradeValue(overlay.querySelector('[data-field="activities"]').value, 'نشاط', 0, 10);
             const final = parseGradeValue(overlay.querySelector('[data-field="final"]').value, 'فاينال', 0, 40);
 
-            // لازم رقم واحد على الأقل أكبر من صفر
             if (mid1 === 0 && mid2 === 0 && activities === 0 && final === 0) {
                 throw new Error('لازم تدخل رقم واحد على الأقل (مش كله صفر)');
             }
@@ -816,18 +818,14 @@ export function showAddGradesModal(subjectKey = _currentSubject) {
             const privacyValue = privacyEl ? privacyEl.value : privacy;
             const finalPrivacy = PRIVACY_LABELS[privacyValue] ? privacyValue : 'private';
 
-            // ── بناء الأعمدة والقيم ديناميكيًا ──
-            // الأعمدة الثابتة: subject + hex
             const cols = ['subject', 'hex'];
             const vals = [`'${escapeSqlString(subject)}'`, `'${escapeSqlString(hex)}'`];
 
-            // الأعمدة الرقمية: تتضاف بس لو قيمتها != 0
             if (activities !== 0) { cols.push('activities'); vals.push(String(activities)); }
             if (mid1       !== 0) { cols.push('mid1');       vals.push(String(mid1)); }
             if (mid2       !== 0) { cols.push('mid2');       vals.push(String(mid2)); }
             if (final      !== 0) { cols.push('final');      vals.push(String(final)); }
 
-            // privacy دايمًا في الآخر (حقل نصي) — ومفيش student_comment خالص
             cols.push('privacy');
             vals.push(`'${escapeSqlString(finalPrivacy)}'`);
 
@@ -851,9 +849,10 @@ function drawSubjectBoard(listEl, statusEl) {
     const isCombined = _board.key === ALL_SUBJECTS_KEY;
     const subjectCount = Number(_board.subjectCount) || 1;
     const maxScore = weightInfo.value * (isCombined ? subjectCount : 1);
+
+    // ✅ مفيش re-sort — السيرفر رتّب بالـ total الحقيقي قبل التجريد
     const scores = _board.entries
-        .map(e => ({ ...e, score: weightInfo.compute(e) }))
-        .sort((a, b) => b.score - a.score);
+        .map(e => ({ ...e, score: weightInfo.compute(e) }));
 
     if (!scores.length) {
         listEl.innerHTML = `<li class="live-lb-empty">لا توجد درجات لهذه المادة بعد 📚</li>`;
@@ -862,14 +861,24 @@ function drawSubjectBoard(listEl, statusEl) {
             const rankClass = i < 3 ? `lb-rank-${i + 1}` : '';
             const cur = e.isMe ? 'lb-current' : '';
             const hideForMe = !e.isMe && Boolean(e.hidden);
-            const label = hideForMe ? ' ' : escapeHTML(e.name || '');
+
+            // ✅ اسم مخفي → 🔒
+            const label = hideForMe ? '🔒' : escapeHTML(e.name || '');
+
+            // ✅ عدد المواد يظهر بس لو مش مخفي
             const subjectCountText = isCombined && !hideForMe
                 ? ` <span class="lb-subject-count">(${e.subjects} مواد)</span>`
                 : '';
+
+            // ✅ الدرجة مخفية → 🔒
+            const scoreText = hideForMe
+                ? '🔒'
+                : `${escapeHTML(e.score)} / ${maxScore}`;
+
             return `<li class="live-lb-item ${rankClass} ${cur}" style="animation-delay:${Math.min(i * 20, 500)}ms">
                 <span class="live-lb-rank">${rankBadge(i)}</span>
                 <span class="live-lb-name">${label}${subjectCountText}</span>
-                <span class="live-lb-score">${escapeHTML(e.score)} / ${maxScore}</span>
+                <span class="live-lb-score">${scoreText}</span>
             </li>`;
         }).join('');
     }
@@ -966,7 +975,6 @@ function ensureScopeHeaderStyles() {
     const st = document.createElement('style');
     st.id = 'lb-scope-header-style';
     st.textContent = `
-        /* Stack عمودي: زر المادة فوق + صف الزرّين تحت */
         .lb-title-stack {
             display: flex;
             flex-direction: column;
@@ -977,7 +985,6 @@ function ensureScopeHeaderStyles() {
             box-sizing: border-box;
         }
 
-        /* صف الزرّين (الوزن + النطاق) */
         .lb-controls-row {
             display: flex;
             align-items: center;
@@ -985,13 +992,11 @@ function ensureScopeHeaderStyles() {
             box-sizing: border-box;
         }
 
-        /* كل زر يأخد نص العرض */
         .lb-controls-row > * {
             flex: 1 1 0;
             min-width: 0;
         }
 
-        /* زر النطاق — نفس ستايل زر الوزن */
         .lb-scope-header-btn {
             display: inline-flex;
             align-items: center;
@@ -1033,7 +1038,6 @@ function attachScopeButtonToHeader() {
 
     ensureScopeHeaderStyles();
 
-    // ── تنظيف أي wrapper قديم من النسخة السابقة ──
     const oldWrapper = document.getElementById('lb-scope-weight-wrapper');
     if (oldWrapper) {
         const parent = oldWrapper.parentNode;
@@ -1043,7 +1047,6 @@ function attachScopeButtonToHeader() {
         oldWrapper.remove();
     }
 
-    // ── Stack عمودي حول زر المادة ──
     let stack = document.getElementById('lb-title-stack');
     if (!stack) {
         stack = document.createElement('div');
@@ -1053,7 +1056,6 @@ function attachScopeButtonToHeader() {
         stack.appendChild(titleBtn);
     }
 
-    // ── صف تحت زر المادة للزرّين ──
     let row = document.getElementById('lb-controls-row');
     if (!row) {
         row = document.createElement('div');
@@ -1062,12 +1064,10 @@ function attachScopeButtonToHeader() {
         stack.appendChild(row);
     }
 
-    // ── حرّك زر الوزن جوه الصف ──
     if (weightBtn.parentNode !== row) {
         row.appendChild(weightBtn);
     }
 
-    // ── أنشئ/هات زر النطاق ──
     let scopeBtn = document.getElementById('live-lb-scope-btn');
     if (!scopeBtn) {
         scopeBtn = document.createElement('button');
@@ -1082,16 +1082,13 @@ function attachScopeButtonToHeader() {
         });
     }
 
-    // ── حدّث نص زر النطاق ──
     const label = SCOPE_LABELS[_currentScope] || _currentScope;
     const genderLabel = _currentGender === 'all' ? '' : ` ${GENDER_LABELS[_currentGender] || ''}`;
     scopeBtn.textContent = `${genderLabel}${label}`;
 
-    // ── ظهور/إخفاء الصف ──
     const visible = !!_currentSubject;
     row.style.display = visible ? 'flex' : 'none';
 
-    // ── عرض الصف = عرض زر المادة (عشان الزرّين مع بعض = نفس عرض زر المادة) ──
     if (visible) {
         requestAnimationFrame(() => {
             const w = titleBtn.offsetWidth;
