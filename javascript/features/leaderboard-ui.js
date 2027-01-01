@@ -831,8 +831,6 @@ function drawSubjectBoard(listEl, statusEl) {
     const isCombined = _board.key === ALL_SUBJECTS_KEY;
     const subjectCount = Number(_board.subjectCount) || 1;
     const maxScore = weightInfo.value * (isCombined ? subjectCount : 1);
-    const viewerPrivate = Boolean(_board.viewerPrivate);
-
     const scores = _board.entries
         .map(e => ({ ...e, score: weightInfo.compute(e) }))
         .sort((a, b) => b.score - a.score);
@@ -843,8 +841,8 @@ function drawSubjectBoard(listEl, statusEl) {
         listEl.innerHTML = scores.map((e, i) => {
             const rankClass = i < 3 ? `lb-rank-${i + 1}` : '';
             const cur = e.isMe ? 'lb-current' : '';
-            const hideForMe = !e.isMe && viewerPrivate;
-            const label = hideForMe ? '🔒 مخفي' : escapeHTML(e.name || '');
+            const hideForMe = !e.isMe && Boolean(e.hidden);
+            const label = hideForMe ? ' ' : escapeHTML(e.name || '');
             const subjectCountText = isCombined && !hideForMe
                 ? ` <span class="lb-subject-count">(${e.subjects} مواد)</span>`
                 : '';
