@@ -163,6 +163,9 @@ export function showAccountModal(subject = '', onClose = () => {}, options = {})
         hexMap.clear();
         hexCounter = 0;
 
+        const sectionsMap = new Map();
+        (me.subjects || []).forEach(s => sectionsMap.set(s.subject, s));
+
         const sections = (me.subjects || []).map(s => {
             const title = s.subject === '__ALL__' ? 'جميع المواد' : s.subject;
 
@@ -267,6 +270,18 @@ export function showAccountModal(subject = '', onClose = () => {}, options = {})
             const mode = wrap.dataset.mode || 'friend';
             const addAction = mode === 'close' ? 'addCloseFriend' : 'addFriend';
 
+            // ✅ بناء مجموعة الـ HEX المستبعدة من القائمة الحالية
+            const sec = sectionsMap.get(subjectKey);
+            const excludedHexes = new Set();
+            if (sec) {
+                const list = mode === 'close'
+                    ? (sec.closeFriends || [])
+                    : [...(sec.friends || []), ...(sec.incoming || []), ...(sec.outgoing || [])];
+                list.forEach(p => {
+                    if (p && p.hex) excludedHexes.add(String(p.hex).toUpperCase());
+                });
+            }
+
             const input = wrap.querySelector('input');
             const sugg = wrap.querySelector('.sac-suggestions');
             let timer = null;
@@ -313,17 +328,25 @@ export function showAccountModal(subject = '', onClose = () => {}, options = {})
                 sugg.innerHTML = '<div class="sac-sugg-empty">⏳ جاري البحث...</div>';
                 sugg.style.display = 'block';
                 try {
-                    const { students } = await api('searchStudents', { subject: subjectKey, query: raw });
+                    // ✅ بنبعت mode كمان عشان السيرفر يستبعد القائمة قبل slice(0,20)
+                    const { students } = await api('searchStudents', { subject: subjectKey, mode, query: raw });
                     if (input.value.trim() !== raw) return;
-                    if (!students || !students.length) {
+
+                    // ✅ فلترة دفاعية في الواجهة كمان
+                    const filtered = (students || []).filter(st => {
+                        const h = String(st.hex || '').toUpperCase();
+                        return !excludedHexes.has(h);
+                    });
+
+                    if (!filtered.length) {
                         sugg.innerHTML = '<div class="sac-sugg-empty">لا توجد نتائج مطابقة</div>';
                         currentItems = [];
                         return;
                     }
-                    currentItems = students;
+                    currentItems = filtered;
                     activeIdx = -1;
                     // ✅ شيلنا HEX من الاقتراحات
-                    sugg.innerHTML = students.map((st, i) =>
+                    sugg.innerHTML = filtered.map((st, i) =>
                         `<button type="button" class="sac-sugg-item${st.isMe ? ' is-me' : ''}" data-idx="${i}"${st.isMe ? ' disabled' : ''}>
                             <span class="sac-sugg-name">${escapeHTML(st.name || 'مستخدم')}${st.isMe ? '<span class="sac-sugg-you"> (أنت)</span>' : ''}</span>
                         </button>`
