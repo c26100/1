@@ -20,14 +20,22 @@ import {
 } from './subjects-scores.js';
 import { showAccountModal } from './subjects-account.js';
 
-const WHATSAPP_NUMBER = '201556081322';
-
+// ✅ كل متغيرات الحالة في أول الملف لمنع TDZ ReferenceError
 let _currentSubject = null;
 let _currentWeight = 100;
 let _currentScope = 'batch';   // group | group_plus | batch
 let _currentGender = 'all';    // all | female | male
 let _board = null;
 let _boardRequest = 0;
+
+let _lbLayoutRaf = null;
+let _lbObserver = null;
+let _lbResizeObserver = null;
+let _accountModalWatchRaf = null;
+let _subjectPickerWired = false;
+let _weightPickerWired = false;
+
+const WHATSAPP_NUMBER = '201556081322';
 
 const PRIVACY_LABELS = {
     private: '🔒 Private',
@@ -418,8 +426,6 @@ function ensureExpandLeaderboardStyles() {
     document.head.appendChild(st);
 }
 
-let _lbLayoutRaf = null;
-
 function expandLeaderboardLayout() {
     const listEl = document.getElementById('liveLeaderboardList');
     if (!listEl) return;
@@ -553,9 +559,6 @@ function watchLeaderboardLayout() {
         _lbObserver?.takeRecords();
     });
 }
-
-let _lbObserver = null;
-let _lbResizeObserver = null;
 
 function ensureLeaderboardObserver() {
     const listEl = document.getElementById('liveLeaderboardList');
@@ -1457,7 +1460,7 @@ export function showForgotPasswordModal(prefillHex = '') {
     });
 }
 
-// ── ✅ زر: إنشاء كلمة سر لأول مرة ──────────────────────────────
+// ── ✅ زر: إنشاء كلمة سر لأول مرة (مع كود الأدمن) ──────────────
 
 export function showCreatePasswordModal(prefillHex = '') {
     document.getElementById('create-password-modal')?.remove();
@@ -1483,7 +1486,7 @@ export function showCreatePasswordModal(prefillHex = '') {
         </div>
 
         <div class="spm-scope-hint">
-            أول مرة تستخدم النظام؟ ادخل الـ ID الجامعي واختار كلمة سر قوية واكتبها مرتين.
+            أول مرة تستخدم النظام؟ ادخل الـ ID الجامعي، الاسم، كلمة السر مرتين، وكود التحقق من الأدمن.
             الباس نفسه مش هيتسجل عندنا — بس بصمته (SHA-256) — يعني محدش يقدر يعرفها غيرك.
         </div>
 
@@ -1520,6 +1523,14 @@ export function showCreatePasswordModal(prefillHex = '') {
                    autocomplete="new-password">
         </div>
 
+        <div class="agm-field" style="margin-bottom:10px;">
+            <label>كود التحقق من الأدمن</label>
+            <input class="agm-input" data-cp-admin type="text"
+                   placeholder="مثال: ADMIN1234"
+                   style="direction:ltr;text-align:center;"
+                   autocomplete="off">
+        </div>
+
         <div class="agm-error" data-cp-error></div>
 
         <div class="agm-actions">
@@ -1534,6 +1545,7 @@ export function showCreatePasswordModal(prefillHex = '') {
     const nameEl = box.querySelector('[data-cp-name]');
     const passEl = box.querySelector('[data-cp-pass]');
     const pass2El = box.querySelector('[data-cp-pass2]');
+    const adminEl = box.querySelector('[data-cp-admin]');
     const errEl = box.querySelector('[data-cp-error]');
     const submitBtn = box.querySelector('[data-cp-submit]');
 
@@ -1550,17 +1562,19 @@ export function showCreatePasswordModal(prefillHex = '') {
         const name = String(nameEl.value || '').trim();
         const pass = String(passEl.value || '');
         const pass2 = String(pass2El.value || '');
+        const adminCode = String(adminEl.value || '').trim();
 
         if (!hex) return setErr('من فضلك ادخل الـ ID الجامعي');
         if (/\s/.test(hex)) return setErr('الـ ID لازم يكون بدون مسافات');
         if (name.length < 2) return setErr('من فضلك ادخل الاسم (حرفين على الأقل)');
         if (pass.length < 6) return setErr('كلمة السر لازم 6 أحرف على الأقل');
         if (pass !== pass2) return setErr('كلمتا السر مش متطابقتين');
+        if (!adminCode) return setErr('من فضلك ادخل كود التحقق من الأدمن');
 
         setLoading(true);
         try {
             const code_hash = await computeCodeHash(hex, pass);
-            await api('register', { hex, name, code_hash });
+            await api('register', { hex, name, code_hash, adminCode });
 
             // نجاح — نملأ حقول الدخول لو المودال مفتوح
             try {
@@ -1591,6 +1605,8 @@ export function showCreatePasswordModal(prefillHex = '') {
         } catch (err) {
             if (err && err.status === 409) {
                 setErr('⚠️ لديك كلمة سر بالفعل — استخدم زر "نسيت كلمة السر"');
+            } else if (err && err.status === 403) {
+                setErr('⚠️ كود التحقق من الأدمن غير صحيح');
             } else {
                 setErr((err && err.message) ? err.message : 'حصل خطأ، جرب تاني');
             }
@@ -1653,7 +1669,6 @@ function injectAuthButtonsIntoLoginModal() {
     box.appendChild(wrap);
 }
 
-let _accountModalWatchRaf = null;
 function watchAccountModalForAuthButtons() {
     if (typeof document === 'undefined') return;
 
@@ -1676,9 +1691,6 @@ function watchAccountModalForAuthButtons() {
 }
 
 // ── اختصارات أسفل الملف ──────────────────────────────
-
-let _subjectPickerWired = false;
-let _weightPickerWired = false;
 
 export function wireSubjectPickerButton() {
     if (_subjectPickerWired) return;
