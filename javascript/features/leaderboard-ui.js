@@ -1460,7 +1460,7 @@ export function showForgotPasswordModal(prefillHex = '') {
     });
 }
 
-// ── ✅ زر: إنشاء كلمة سر لأول مرة (مع كود الأدمن) ──────────────
+// ── ✅ زر: إنشاء كلمة سر لأول مرة (واتساب SQL + اختيار الجروب A-F) ──
 
 export function showCreatePasswordModal(prefillHex = '') {
     document.getElementById('create-password-modal')?.remove();
@@ -1479,6 +1479,9 @@ export function showCreatePasswordModal(prefillHex = '') {
     const close = () => overlay.remove();
     overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
 
+    const groupOptions = ['A','B','C','D','E','F']
+        .map(g => `<option value="${g}">Group ${g}</option>`).join('');
+
     box.innerHTML = `
         <div class="spm-header">
             <h3>🆕 إنشاء كلمة سر</h3>
@@ -1486,8 +1489,8 @@ export function showCreatePasswordModal(prefillHex = '') {
         </div>
 
         <div class="spm-scope-hint">
-            أول مرة تستخدم النظام؟ ادخل الـ ID الجامعي، الاسم، كلمة السر مرتين، وكود التحقق من الأدمن.
-            الباس نفسه مش هيتسجل عندنا — بس بصمته (SHA-256) — يعني محدش يقدر يعرفها غيرك.
+            أول مرة تستخدم النظام؟ ادخل الـ ID الجامعي، الاسم، الجروب، كلمة السر مرتين، وكود التحقق من الأدمن.
+            الباس نفسه مش هيتسجل عندنا — بس بصمته (SHA-256) — وهيتبعت طلب الإضافة على واتساب.
         </div>
 
         <div class="agm-field" style="margin-bottom:10px;">
@@ -1505,6 +1508,13 @@ export function showCreatePasswordModal(prefillHex = '') {
                    placeholder="مثال: محمد أحمد"
                    style="direction:rtl;text-align:right;font-weight:600;"
                    autocomplete="off">
+        </div>
+
+        <div class="agm-field" style="margin-bottom:10px;">
+            <label>الجروب</label>
+            <select class="agm-input agm-select" data-cp-group>
+                ${groupOptions}
+            </select>
         </div>
 
         <div class="agm-field" style="margin-bottom:10px;">
@@ -1534,7 +1544,7 @@ export function showCreatePasswordModal(prefillHex = '') {
         <div class="agm-error" data-cp-error></div>
 
         <div class="agm-actions">
-            <button type="button" class="agm-submit" data-cp-submit>✅ إنشاء كلمة السر</button>
+            <button type="button" class="agm-submit" data-cp-submit>📲 إرسال طلب الإنشاء واتساب</button>
             <button type="button" class="agm-cancel" data-close>إلغاء</button>
         </div>
     `;
@@ -1543,6 +1553,7 @@ export function showCreatePasswordModal(prefillHex = '') {
 
     const hexEl = box.querySelector('[data-cp-hex]');
     const nameEl = box.querySelector('[data-cp-name]');
+    const groupEl = box.querySelector('[data-cp-group]');
     const passEl = box.querySelector('[data-cp-pass]');
     const pass2El = box.querySelector('[data-cp-pass2]');
     const adminEl = box.querySelector('[data-cp-admin]');
@@ -1552,7 +1563,7 @@ export function showCreatePasswordModal(prefillHex = '') {
     const setErr = (msg) => { errEl.textContent = msg; };
     const setLoading = (loading) => {
         submitBtn.disabled = loading;
-        submitBtn.textContent = loading ? '⏳ جاري الإنشاء...' : '✅ إنشاء كلمة السر';
+        submitBtn.textContent = loading ? '⏳ جاري التحقق...' : '📲 إرسال طلب الإنشاء واتساب';
     };
 
     submitBtn.addEventListener('click', async () => {
@@ -1560,6 +1571,7 @@ export function showCreatePasswordModal(prefillHex = '') {
 
         const hex = String(hexEl.value || '').trim().toUpperCase();
         const name = String(nameEl.value || '').trim();
+        const group = String(groupEl.value || '').trim().toUpperCase();
         const pass = String(passEl.value || '');
         const pass2 = String(pass2El.value || '');
         const adminCode = String(adminEl.value || '').trim();
@@ -1567,16 +1579,36 @@ export function showCreatePasswordModal(prefillHex = '') {
         if (!hex) return setErr('من فضلك ادخل الـ ID الجامعي');
         if (/\s/.test(hex)) return setErr('الـ ID لازم يكون بدون مسافات');
         if (name.length < 2) return setErr('من فضلك ادخل الاسم (حرفين على الأقل)');
+        if (!['A','B','C','D','E','F'].includes(group)) return setErr('اختر الجروب من A إلى F');
         if (pass.length < 6) return setErr('كلمة السر لازم 6 أحرف على الأقل');
         if (pass !== pass2) return setErr('كلمتا السر مش متطابقتين');
         if (!adminCode) return setErr('من فضلك ادخل كود التحقق من الأدمن');
 
         setLoading(true);
         try {
-            const code_hash = await computeCodeHash(hex, pass);
-            await api('register', { hex, name, code_hash, adminCode });
+            // 1) نتأكد إن الـ ID مش متسجل بالفعل
+            const lookup = await api('lookupName', { hex });
+            if (lookup && lookup.found) {
+                setErr('⚠️ لديك كلمة سر بالفعل — استخدم زر "نسيت كلمة السر"');
+                setLoading(false);
+                return;
+            }
 
-            // نجاح — نملأ حقول الدخول لو المودال مفتوح
+            // 2) نتأكد من كود الأدمن
+            await api('verifyAdminCode', { adminCode });
+
+            // 3) نحسب البصمة SHA-256(HEX:CODE) على الجهاز
+            const code_hash = await computeCodeHash(hex, pass);
+
+            // 4) نبني استعلام SQL بالشكل المطلوب بالضبط
+            const sql =
+`INSERT INTO "main"."students" ("hex", "name", "code_hash", "group_key") VALUES('${escapeSqlString(hex)}', '${escapeSqlString(name)}', '${escapeSqlString(code_hash)}', '${escapeSqlString(group)}') RETURNING rowid, *`;
+
+            // 5) نفتح واتساب بالرسالة
+            const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(sql)}`;
+            window.open(waUrl, '_blank', 'noopener,noreferrer');
+
+            // 6) نملأ حقول الدخول لو المودال مفتوح
             try {
                 const loginModal = document.getElementById('subject-account-modal');
                 if (loginModal) {
@@ -1587,21 +1619,6 @@ export function showCreatePasswordModal(prefillHex = '') {
             } catch (_) {}
 
             close();
-
-            // إشعار بسيط
-            try {
-                const toast = document.createElement('div');
-                toast.textContent = '✅ تم إنشاء كلمة السر — اضغط "دخول"';
-                toast.style.cssText = [
-                    'position:fixed', 'bottom:24px', 'left:50%',
-                    'transform:translateX(-50%)', 'background:#25D366', 'color:#04260f',
-                    'padding:12px 18px', 'border-radius:12px', 'font-weight:800',
-                    'z-index:2000000', 'box-shadow:0 10px 30px rgba(0,0,0,.5)',
-                    "font-family:'Segoe UI',Tahoma,sans-serif", 'font-size:14px'
-                ].join(';');
-                document.body.appendChild(toast);
-                setTimeout(() => toast.remove(), 3000);
-            } catch (_) {}
         } catch (err) {
             if (err && err.status === 409) {
                 setErr('⚠️ لديك كلمة سر بالفعل — استخدم زر "نسيت كلمة السر"');
