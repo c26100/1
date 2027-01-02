@@ -1,5 +1,6 @@
 // ============================================
 // leaderboard-ui.js
+// الملف الرئيسي — يستورد layout + auth من الملفات الفرعية
 // ============================================
 
 import {
@@ -20,11 +21,47 @@ import {
 } from './subjects-scores.js';
 import { showAccountModal } from './subjects-account.js';
 
+// ✅ استيراد من الملفات الفرعية
+import {
+    ensureExpandLeaderboardStyles,
+    expandLeaderboardLayout,
+    joinLbColumns,
+    layoutLbColumns,
+    restoreLbColumns,
+    watchLeaderboardLayout,
+    ensureLeaderboardObserver,
+    onWideQueryChange
+} from './leaderboard-layout.js';
+
+import {
+    computeCodeHash,
+    getSiteLabelForWhatsApp,
+    showForgotPasswordModal,
+    showCreatePasswordModal,
+    showChangePasswordModal,
+    injectAuthButtonsIntoLoginModal,
+    watchAccountModalForAuthButtons
+} from './leaderboard-auth.js';
+
+// ✅ إعادة تصدير الدوال المستقلة للخارج (للـ main.js)
+export {
+    expandLeaderboardLayout,
+    watchLeaderboardLayout,
+    ensureLeaderboardObserver,
+    ensureExpandLeaderboardStyles,
+    showForgotPasswordModal,
+    showCreatePasswordModal,
+    showChangePasswordModal,
+    computeCodeHash,
+    getSiteLabelForWhatsApp
+};
+
 // ✅ كل متغيرات الحالة في أول الملف لمنع TDZ ReferenceError
 let _currentSubject = null;
 let _currentWeight = 100;
 let _currentScope = 'batch';   // group | group_plus | batch
 let _currentGender = 'all';    // all | female | male
+let _sortMode = 'visible';     // ✅ visible | real
 let _board = null;
 let _boardRequest = 0;
 
@@ -32,10 +69,6 @@ let _boardRequest = 0;
 let _selectedSubjects = null;   // null = الكل، أو Set<string>
 let _allSubjectsList = [];      // المواد اللي عندي درجات فيها
 
-let _lbLayoutRaf = null;
-let _lbObserver = null;
-let _lbResizeObserver = null;
-let _accountModalWatchRaf = null;
 let _subjectPickerWired = false;
 let _weightPickerWired = false;
 
@@ -328,7 +361,6 @@ async function fetchSubjectPrivacy(subjectKey) {
 }
 
 async function fetchMyAllSubjectsList() {
-    // نجيب المواد اللي المستخدم عنده درجات فيها (بدون __ALL__)
     try {
         const prof = await api('profile', {});
         const subs = (prof?.subjects || [])
@@ -359,7 +391,6 @@ export async function renderSubjectLeaderboard(listEl, subjectKey, statusEl = nu
         scope: _currentScope,
         gender: _currentGender
     };
-    // ✅ لو ALL ومختار مواد معينة، ابعت الفلتر للخادم
     if (subjectKey === ALL_SUBJECTS_KEY && _selectedSubjects !== null) {
         const selected = Array.from(_selectedSubjects);
         if (selected.length === 0) {
@@ -401,123 +432,7 @@ export async function renderSubjectLeaderboard(listEl, subjectKey, statusEl = nu
     }
 }
 
-// ── تمدد لوحة الصدارة ──
-
-function ensureExpandLeaderboardStyles() {
-    if (document.getElementById('lb-expand-style')) return;
-
-    const st = document.createElement('style');
-    st.id = 'lb-expand-style';
-    st.textContent = `
-        #liveLeaderboardList {
-            max-height: none !important;
-            height: auto !important;
-            overflow-y: visible !important;
-            overflow: visible !important;
-            flex: none !important;
-        }
-
-        div:has(> #liveLeaderboardList),
-        .live-lb-box,
-        .live-lb-card,
-        .live-lb-list,
-        .live-leaderboard,
-        .live-leaderboard-container,
-        .leaderboard-panel,
-        .leaderboard-section,
-        .leaderboard-card {
-            max-height: none !important;
-            height: auto !important;
-            overflow-y: visible !important;
-            overflow: visible !important;
-            flex: none !important;
-        }
-
-        html.lb-expanded,
-        body.lb-expanded {
-            height: auto !important;
-            min-height: 100% !important;
-            overflow-y: auto !important;
-        }
-
-        body.lb-expanded #group-selection-screen,
-        body.lb-expanded #loading-overlay,
-        body.lb-expanded .screen,
-        body.lb-expanded .overlay,
-        body.lb-expanded .main-screen,
-        body.lb-expanded .main-panel,
-        body.lb-expanded .content-panel {
-            max-height: none !important;
-            height: auto !important;
-            min-height: 100% !important;
-            overflow-y: auto !important;
-            align-items: flex-start !important;
-            justify-content: flex-start !important;
-        }
-
-        body.lb-expanded #loading-content,
-        body.lb-expanded .loading-content {
-            max-height: none !important;
-            height: auto !important;
-            overflow-y: visible !important;
-        }
-    `;
-    document.head.appendChild(st);
-}
-
-function expandLeaderboardLayout() {
-    const listEl = document.getElementById('liveLeaderboardList');
-    if (!listEl) return;
-
-    ensureExpandLeaderboardStyles();
-
-    document.documentElement.classList.add('lb-expanded');
-    document.body.classList.add('lb-expanded');
-
-    listEl.style.maxHeight = 'none';
-    listEl.style.height = 'auto';
-    listEl.style.overflowY = 'visible';
-    listEl.style.overflow = 'visible';
-    listEl.style.flex = 'none';
-
-    let el = listEl.parentElement;
-    let topScreen = null;
-    const bodyEl = document.body;
-
-    while (el && el !== bodyEl && el !== document.documentElement) {
-        const isDirectScreen =
-            el.parentElement === bodyEl ||
-            /group-selection-screen|loading-overlay/i.test(el.id || '');
-
-        if (isDirectScreen) {
-            topScreen = el;
-        } else {
-            const cs = getComputedStyle(el);
-            const isScrollable = cs.overflowY === 'auto' || cs.overflowY === 'scroll';
-            const hasMaxH = cs.maxHeight && cs.maxHeight !== 'none';
-            const clipped = el.clientHeight > 0 && el.scrollHeight > el.clientHeight + 1;
-
-            if (isScrollable || hasMaxH || clipped) {
-                el.style.maxHeight = 'none';
-                el.style.height = 'auto';
-                el.style.overflowY = 'visible';
-                el.style.flex = 'none';
-            }
-        }
-        el = el.parentElement;
-    }
-
-    if (topScreen) {
-        topScreen.style.maxHeight = 'none';
-        topScreen.style.height = 'auto';
-        topScreen.style.minHeight = '100%';
-        topScreen.style.overflowY = 'auto';
-        topScreen.style.alignItems = 'flex-start';
-        topScreen.style.justifyContent = 'flex-start';
-    }
-}
-
-// ── زر تحديث الكاش في منتصف شريط لوحة الصدارة (شاشة اللعبة فقط) ──
+// ── زر تحديث الكاش ──
 
 function ensureRefreshCacheButtonStyles() {
     if (typeof document === 'undefined') return;
@@ -529,7 +444,7 @@ function ensureRefreshCacheButtonStyles() {
         .live-lb-header { position: relative; }
         .live-lb-refresh-cache-btn {
             position: absolute;
-            left: 40%;  /* ✅ شمال شوية عشان ما يتداخلش مع زر المادة على اليمين */
+            left: 40%;
             top: 50%;
             transform: translate(-50%, -50%);
             display: inline-flex;
@@ -617,141 +532,23 @@ function syncRefreshCacheButton() {
     btn.style.display = _currentSubject ? 'none' : 'inline-flex';
 }
 
-// ── الوضع العرضي ──
-
-const LB_COL_WIDTH = 340;
-const lbWideQuery = typeof window !== 'undefined'
-    ? window.matchMedia('(orientation: landscape) and (min-width: 560px)')
-    : null;
-
-function joinLbColumns(listEl, keep = true) {
-    const row = listEl.parentElement;
-    row.classList.remove('lb-fill');
-    row.querySelectorAll('.lb-extra').forEach(col => {
-        if (keep) listEl.append(...col.children);
-        col.remove();
-    });
-}
-
-function layoutLbColumns() {
-    const listEl = document.getElementById('liveLeaderboardList');
-    const section = document.getElementById('live-leaderboard-section');
-    const screen = document.getElementById('preload-screen');
-    const card = screen?.querySelector('.preload-container');
-    if (!listEl || !section || !card) return;
-    const row = listEl.parentElement;
-
-    joinLbColumns(listEl);
-    screen.classList.add('lb-wide');
-    if (section.parentElement !== screen) screen.appendChild(section);
-
-    [screen, card, section, row, listEl].forEach(el => {
-        ['height', 'minHeight', 'maxHeight', 'overflow', 'overflowY', 'flex', 'alignItems', 'justifyContent']
-            .forEach(prop => { el.style[prop] = ''; });
-    });
-
-    const items = [...listEl.children];
-    if (!items.length) return;
-
-    const gap = parseFloat(getComputedStyle(listEl).rowGap) || 0;
-    const itemH = Math.max(...items.map(li => li.offsetHeight));
-    const perCol = Math.max(1, Math.floor((listEl.clientHeight + gap) / (itemH + gap)));
-
-    const maxCols = Math.max(1, Math.round(row.clientWidth / LB_COL_WIDTH));
-    const cols = Math.min(maxCols, Math.ceil(items.length / perCol));
-    const fits = items.length <= perCol * cols;
-
-    let start = 0;
-    for (let c = 0; c < cols; c++) {
-        const count = c === cols - 1 ? items.length - start
-            : fits ? Math.ceil((items.length - start) / (cols - c)) : perCol;
-        if (c > 0) {
-            const col = document.createElement('ul');
-            col.className = 'live-lb-list lb-extra';
-            col.append(...items.slice(start, start + count));
-            row.appendChild(col);
-        }
-        start += count;
-    }
-    row.classList.add('lb-fill');
-}
-
-function restoreLbColumns() {
-    const screen = document.getElementById('preload-screen');
-    if (!screen?.classList.contains('lb-wide')) return;
-    joinLbColumns(document.getElementById('liveLeaderboardList'));
-    screen.classList.remove('lb-wide');
-    screen.querySelector('.preload-container')
-        .appendChild(document.getElementById('live-leaderboard-section'));
-}
-
-function watchLeaderboardLayout() {
-    if (_lbLayoutRaf) cancelAnimationFrame(_lbLayoutRaf);
-    _lbLayoutRaf = requestAnimationFrame(() => {
-        _lbLayoutRaf = null;
-        if (lbWideQuery?.matches) {
-            layoutLbColumns();
-        } else {
-            restoreLbColumns();
-            expandLeaderboardLayout();
-        }
-        _lbObserver?.takeRecords();
-    });
-}
-
-function ensureLeaderboardObserver() {
-    const listEl = document.getElementById('liveLeaderboardList');
-    if (!listEl) return;
-
-    if (!_lbObserver) {
-        _lbObserver = new MutationObserver((records) => {
-            if (records.some(r => r.target === listEl && r.addedNodes.length)) {
-                joinLbColumns(listEl, false);
-            }
-            watchLeaderboardLayout();
-        });
-    }
-    try {
-        _lbObserver.disconnect();
-        _lbObserver.observe(listEl, {
-            childList: true,
-            subtree: true,
-            characterData: true
-        });
-    } catch (e) {}
-
-    if (typeof ResizeObserver !== 'undefined' && !_lbResizeObserver) {
-        _lbResizeObserver = new ResizeObserver(() => {
-            watchLeaderboardLayout();
-        });
-    }
-    if (_lbResizeObserver) {
-        try {
-            _lbResizeObserver.disconnect();
-            _lbResizeObserver.observe(listEl.parentElement);
-        } catch (e) {}
-    }
-}
+// ── تهيئة DOM ──
 
 if (typeof document !== 'undefined') {
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', () => {
-            ensureExpandLeaderboardStyles();
-            watchLeaderboardLayout();
-            ensureLeaderboardObserver();
-            lbWideQuery?.addEventListener?.('change', watchLeaderboardLayout);
-            attachScopeButtonToHeader();
-            watchAccountModalForAuthButtons();
-            syncRefreshCacheButton();
-        });
-    } else {
+    const init = () => {
         ensureExpandLeaderboardStyles();
         watchLeaderboardLayout();
         ensureLeaderboardObserver();
-        lbWideQuery?.addEventListener?.('change', watchLeaderboardLayout);
+        onWideQueryChange(watchLeaderboardLayout);
         attachScopeButtonToHeader();
         watchAccountModalForAuthButtons();
         syncRefreshCacheButton();
+    };
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+    } else {
+        init();
     }
 }
 
@@ -985,20 +782,29 @@ VALUES
     });
 }
 
+// ═══════════════════════════════════════════════════════════════
+// ✅ drawSubjectBoard — محدَّث بالكامل
+// ═══════════════════════════════════════════════════════════════
 function drawSubjectBoard(listEl, statusEl) {
     if (!_board || !Array.isArray(_board.entries)) return;
     const weightInfo = getWeightInfo(_currentWeight);
     const isCombined = _board.key === ALL_SUBJECTS_KEY;
     const subjectCount = Number(_board.subjectCount) || 1;
-    const maxScore = weightInfo.value * (isCombined ? subjectCount : 1);
+    const maxScore = weightInfo.value * subjectCount;
 
     const scores = _board.entries.map(e => {
         const hideForMe = !e.isMe && Boolean(e.hidden);
-        return {
-            ...e,
-            score: hideForMe ? 0 : weightInfo.compute(e)
-        };
+        const partial = !e.isMe && Boolean(e.partial);
+        const visibleScore = hideForMe ? 0 : weightInfo.compute(e);
+        return { ...e, score: visibleScore, hideForMe, partial };
     });
+
+    const useReal = isCombined && _sortMode === 'real';
+    if (useReal) {
+        scores.sort((a, b) => (a.rankReal || 9999) - (b.rankReal || 9999));
+    } else {
+        scores.sort((a, b) => (a.rankVisible || 9999) - (b.rankVisible || 9999));
+    }
 
     if (!scores.length) {
         listEl.innerHTML = `<li class="live-lb-empty">لا توجد درجات لهذه المادة بعد 📚</li>`;
@@ -1006,21 +812,34 @@ function drawSubjectBoard(listEl, statusEl) {
         listEl.innerHTML = scores.map((e, i) => {
             const rankClass = i < 3 ? `lb-rank-${i + 1}` : '';
             const cur = e.isMe ? 'lb-current' : '';
-            const hideForMe = !e.isMe && Boolean(e.hidden);
 
-            const label = hideForMe ? '🔒' : escapeHTML(e.name || '');
+            let label, scoreText;
 
-            const subjectCountText = isCombined && !hideForMe
-                ? ` <span class="lb-subject-count">(${e.subjects} مواد)</span>`
-                : '';
+            if (e.hideForMe) {
+                label = '🔒';
+                scoreText = `🔒/${maxScore}`;
+            } else if (useReal && e.partial) {
+                label = '🔒';
+                scoreText = `🔒/${maxScore}`;
+            } else {
+                const subjectCountText = isCombined
+                    ? ` <span class="lb-subject-count">(${e.subjects} مواد)</span>`
+                    : '';
+                label = escapeHTML(e.name || '') + subjectCountText;
 
-            const scoreText = hideForMe
-                ? '🔒'
-                : `${escapeHTML(e.score)} / ${maxScore}`;
+                if (useReal) {
+                    scoreText = `${escapeHTML(e.score)}/${maxScore}`;
+                } else if (e.partial && isCombined) {
+                    const remaining = Math.max(0, maxScore - e.score);
+                    scoreText = `${escapeHTML(e.score)}/${maxScore} <span class="lb-score-lock">🔒${remaining}</span>`;
+                } else {
+                    scoreText = `${escapeHTML(e.score)}/${maxScore}`;
+                }
+            }
 
             return `<li class="live-lb-item ${rankClass} ${cur}" style="animation-delay:${Math.min(i * 20, 500)}ms">
                 <span class="live-lb-rank">${rankBadge(i)}</span>
-                <span class="live-lb-name">${label}${subjectCountText}</span>
+                <span class="live-lb-name">${label}</span>
                 <span class="live-lb-score">${scoreText}</span>
             </li>`;
         }).join('');
@@ -1069,7 +888,8 @@ function drawSubjectBoard(listEl, statusEl) {
 
 function selectSubject(subjectKey) {
     _currentSubject = subjectKey || null;
-    _selectedSubjects = null;  // ✅ ريسِت الفلتر لما تغير المادة
+    _selectedSubjects = null;
+    _sortMode = 'visible';
 
     const titleText = document.getElementById('live-lb-title-text');
     if (titleText) {
@@ -1088,7 +908,6 @@ function selectSubject(subjectKey) {
         if (weightText) weightText.textContent = `من ${_currentWeight}`;
     }
 
-    // ✅ لو ALL، هات قائمة المواد اللي عندي درجات فيها
     if (_currentSubject === ALL_SUBJECTS_KEY) {
         fetchMyAllSubjectsList().catch(() => {}).then(() => {
             attachScopeButtonToHeader();
@@ -1393,7 +1212,6 @@ export function showSubjectsFilterModal() {
                 }
                 draw();
 
-                // إعادة تحميل اللوحة فوراً
                 const listEl = document.getElementById('liveLeaderboardList');
                 const statusEl = document.getElementById('liveLeaderboardStatus');
                 if (listEl && _currentSubject === ALL_SUBJECTS_KEY) {
@@ -1442,6 +1260,11 @@ function ensurePickerStyles() {
         .spm-gender-btn.active { background:rgba(255,204,0,0.2); border-color:#ffcc00; color:#ffcc00; }
         .spm-gender-btn:hover { background:rgba(255,255,255,0.1); color:#fff; }
         .spm-scope-hint { font-size:11px; color:#888; line-height:1.5; margin-bottom:10px; text-align:right; }
+        .spm-sort-row { display:flex; gap:8px; margin-top:8px; padding-top:8px; border-top:1px dashed rgba(255,255,255,.08); }
+        .spm-sort-btn { flex:1; padding:10px; border-radius:12px; border:1px solid rgba(255,255,255,0.15); background:rgba(255,255,255,0.04); color:#ccc; font-weight:800; font-size:12px; cursor:pointer; font-family:inherit; transition:all 0.15s ease; }
+        .spm-sort-btn.active { background:rgba(255,204,0,0.2); border-color:#ffcc00; color:#ffcc00; }
+        .spm-sort-btn:hover { background:rgba(255,255,255,0.1); color:#fff; }
+        .lb-score-lock { font-size: 11px; margin-inline-start: 4px; opacity: 0.85; }
     `;
     document.head.appendChild(st);
 }
@@ -1453,6 +1276,7 @@ export function showScopePickerModal() {
     ensurePickerStyles();
 
     let selectedGender = _currentGender;
+    const isAllMode = _currentSubject === ALL_SUBJECTS_KEY;
 
     const overlay = document.createElement('div');
     overlay.id = 'scope-picker-modal';
@@ -1472,6 +1296,17 @@ export function showScopePickerModal() {
         </button>`
     ).join('');
 
+    const sortRow = isAllMode ? `
+        <div class="spm-sort-row">
+            <button type="button" class="spm-sort-btn${_sortMode === 'visible' ? ' active' : ''}" data-sort="visible">
+                👁️ الظاهر
+            </button>
+            <button type="button" class="spm-sort-btn${_sortMode === 'real' ? ' active' : ''}" data-sort="real">
+                🎯 الحقيقي
+            </button>
+        </div>
+    ` : '';
+
     const render = () => {
         box.innerHTML = `
             <div class="spm-header">
@@ -1487,6 +1322,7 @@ export function showScopePickerModal() {
                 <button type="button" class="spm-gender-btn${selectedGender === 'female' ? ' active' : ''}" data-gender="female">♀️</button>
                 <button type="button" class="spm-gender-btn${selectedGender === 'male' ? ' active' : ''}" data-gender="male">♂️</button>
             </div>
+            ${sortRow}
         `;
 
         box.querySelector('[data-close]').addEventListener('click', close);
@@ -1511,6 +1347,21 @@ export function showScopePickerModal() {
                 if (listEl && _currentSubject) {
                     attachScopeButtonToHeader();
                     renderSubjectLeaderboard(listEl, _currentSubject, statusEl).catch(() => {});
+                }
+            });
+        });
+
+        box.querySelectorAll('.spm-sort-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                _sortMode = btn.dataset.sort === 'real' ? 'real' : 'visible';
+                box.querySelectorAll('.spm-sort-btn').forEach(b => {
+                    b.classList.toggle('active', b.dataset.sort === _sortMode);
+                });
+                const listEl = document.getElementById('liveLeaderboardList');
+                const statusEl = document.getElementById('liveLeaderboardStatus');
+                if (listEl && _currentSubject === ALL_SUBJECTS_KEY) {
+                    drawSubjectBoard(listEl, statusEl);
+                    watchLeaderboardLayout();
                 }
             });
         });
@@ -1645,453 +1496,6 @@ export function showWeightPickerModal() {
     box.querySelectorAll('[data-weight]').forEach(btn => {
         btn.addEventListener('click', () => { close(); selectWeight(btn.dataset.weight); });
     });
-}
-
-// ── ✅ كلمة السر: بصمة SHA-256 على الجهاز ──────────────────────
-
-async function computeCodeHash(hex, code) {
-    const h = String(hex || '').trim().toUpperCase();
-    const c = String(code || '').trim().toUpperCase();
-    if (!h || !c) throw new Error('missing');
-
-    if (typeof crypto === 'undefined' || !crypto.subtle) {
-        throw new Error('المتصفح لا يدعم التشفير — جرب متصفح أحدث أو اتأكد إنك على HTTPS');
-    }
-
-    const buf = await crypto.subtle.digest(
-        'SHA-256',
-        new TextEncoder().encode(`${h}:${c}`)
-    );
-    return [...new Uint8Array(buf)]
-        .map(b => b.toString(16).padStart(2, '0'))
-        .join('');
-}
-
-function getSiteLabelForWhatsApp() {
-    try {
-        const host = window.location.hostname;
-        const firstPath = window.location.pathname.split('/').filter(Boolean)[0] || '';
-        return firstPath ? `${host}/${firstPath}` : host;
-    } catch (e) {
-        return '';
-    }
-}
-
-// ── ✅ زر: نسيت كلمة السر ──────────────────────────────────────
-
-export function showForgotPasswordModal(prefillHex = '') {
-    document.getElementById('forgot-password-modal')?.remove();
-    document.getElementById('subject-account-modal')?.remove();
-    ensureAddGradesStyles();
-    ensurePickerStyles();
-
-    const overlay = document.createElement('div');
-    overlay.id = 'forgot-password-modal';
-    overlay.className = 'spm-overlay';
-
-    const box = document.createElement('div');
-    box.className = 'spm-box';
-    overlay.appendChild(box);
-    document.body.appendChild(overlay);
-
-    const close = () => overlay.remove();
-    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
-
-    box.innerHTML = `
-        <div class="spm-header">
-            <h3>🔑 استرجاع كلمة السر</h3>
-            <button type="button" class="spm-close" data-close>✖</button>
-        </div>
-
-        <div class="spm-scope-hint">
-            ادخل الـ ID الجامعي (HEX) بتاعك، وهنحولك على واتساب برسالة فيها اسمك (لو مسجل عندنا) عشان تطلب كلمة السر.
-        </div>
-
-        <div class="agm-field" style="margin-bottom:12px;">
-            <label>الـ ID الجامعي (HEX)</label>
-            <input class="agm-input" data-forgot-hex type="text"
-                   placeholder="مثال: 261008604"
-                   value="${escapeHTML(prefillHex)}"
-                   style="direction:ltr;text-align:center;"
-                   autocomplete="off">
-        </div>
-
-        <div class="agm-error" data-forgot-error></div>
-
-        <div class="agm-actions">
-            <button type="button" class="agm-submit" data-forgot-send>📲 إرسال طلب واتساب</button>
-            <button type="button" class="agm-cancel" data-close>إلغاء</button>
-        </div>
-    `;
-
-    box.querySelectorAll('[data-close]').forEach(btn => btn.addEventListener('click', close));
-
-    const inputEl = box.querySelector('[data-forgot-hex]');
-    const errEl = box.querySelector('[data-forgot-error]');
-    const sendBtn = box.querySelector('[data-forgot-send]');
-
-    const SEND_TEXT = '📲 إرسال طلب واتساب';
-    const CREATE_TEXT = '🆕 إنشاء كلمة سر';
-    let btnMode = 'send'; // 'send' | 'create'
-
-    const setBtnMode = (mode) => {
-        btnMode = mode === 'create' ? 'create' : 'send';
-        sendBtn.textContent = btnMode === 'create' ? CREATE_TEXT : SEND_TEXT;
-        sendBtn.disabled = false;
-    };
-
-    inputEl.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-            e.preventDefault();
-            sendBtn.click();
-        }
-    });
-
-    inputEl.addEventListener('input', () => {
-        errEl.textContent = '';
-        if (btnMode !== 'send') {
-            setBtnMode('send');
-        } else {
-            sendBtn.disabled = false;
-        }
-    });
-
-    sendBtn.addEventListener('click', async () => {
-        if (btnMode === 'create') {
-            const rawHex = String(inputEl.value || '').trim().toUpperCase();
-            close();
-            showCreatePasswordModal(rawHex);
-            return;
-        }
-
-        const rawHex = String(inputEl.value || '').trim().toUpperCase();
-        if (!rawHex) {
-            errEl.textContent = 'من فضلك ادخل الـ ID الجامعي';
-            return;
-        }
-
-        errEl.textContent = '';
-        sendBtn.disabled = true;
-        sendBtn.textContent = '⏳ جاري البحث...';
-
-        try {
-            const res = await api('lookupName', { hex: rawHex });
-            const foundName = res && res.found && res.name ? String(res.name).trim() : '';
-
-            if (!foundName) {
-                errEl.textContent = 'أنت لا تملك كلمة سر';
-                setBtnMode('create');
-                return;
-            }
-
-            const site = getSiteLabelForWhatsApp();
-            const message = `أنا ${foundName} عايز كلمة السر الخاصة بي في موقع ${site}`;
-
-            const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
-            window.open(waUrl, '_blank', 'noopener,noreferrer');
-            close();
-        } catch (err) {
-            errEl.textContent = 'أنت لا تملك كلمة سر';
-            setBtnMode('create');
-        }
-    });
-}
-
-// ── ✅ زر: إنشاء كلمة سر لأول مرة (واتساب SQL + اختيار الجروب A-F) ──
-
-export function showCreatePasswordModal(prefillHex = '') {
-    document.getElementById('create-password-modal')?.remove();
-    document.getElementById('subject-account-modal')?.remove();
-    ensureAddGradesStyles();
-    ensurePickerStyles();
-
-    const overlay = document.createElement('div');
-    overlay.id = 'create-password-modal';
-    overlay.className = 'spm-overlay';
-
-    const box = document.createElement('div');
-    box.className = 'spm-box';
-    overlay.appendChild(box);
-    document.body.appendChild(overlay);
-
-    const close = () => overlay.remove();
-    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
-
-    const groupOptions = ['A','B','C','D','E','F']
-        .map(g => `<option value="${g}">Group ${g}</option>`).join('');
-
-    box.innerHTML = `
-        <div class="spm-header">
-            <h3>🆕 إنشاء كلمة سر</h3>
-            <button type="button" class="spm-close" data-close>✖</button>
-        </div>
-
-        <div class="spm-scope-hint">
-            أول مرة تستخدم النظام؟ ادخل الـ ID الجامعي، الاسم، الجروب، وكلمة السر مرتين.
-            الباس نفسه مش هيتسجل عندنا — بس بصمته (SHA-256) — وهيتبعت طلب الإضافة على واتساب.
-        </div>
-
-        <div class="agm-field" style="margin-bottom:10px;">
-            <label>الـ ID الجامعي (HEX)</label>
-            <input class="agm-input" data-cp-hex type="text"
-                   placeholder="مثال: 261008604"
-                   value="${escapeHTML(prefillHex)}"
-                   style="direction:ltr;text-align:center;"
-                   autocomplete="off">
-        </div>
-
-        <div class="agm-field" style="margin-bottom:10px;">
-            <label>الاسم بالكامل</label>
-            <input class="agm-input" data-cp-name type="text"
-                   placeholder="مثال: محمد أحمد"
-                   style="direction:rtl;text-align:right;font-weight:600;"
-                   autocomplete="off">
-        </div>
-
-        <div class="agm-field" style="margin-bottom:10px;">
-            <label>الجروب</label>
-            <select class="agm-input agm-select" data-cp-group>
-                ${groupOptions}
-            </select>
-        </div>
-
-        <div class="agm-field" style="margin-bottom:10px;">
-            <label>كلمة السر</label>
-            <input class="agm-input" data-cp-pass type="password"
-                   placeholder="6 أحرف على الأقل"
-                   style="direction:ltr;text-align:center;"
-                   autocomplete="new-password">
-        </div>
-
-        <div class="agm-field" style="margin-bottom:10px;">
-            <label>تأكيد كلمة السر</label>
-            <input class="agm-input" data-cp-pass2 type="password"
-                   placeholder="اكتبها تاني"
-                   style="direction:ltr;text-align:center;"
-                   autocomplete="new-password">
-        </div>
-
-        <div class="agm-error" data-cp-error></div>
-
-        <div class="agm-actions">
-            <button type="button" class="agm-submit" data-cp-submit>📲 إرسال طلب الإنشاء واتساب</button>
-            <button type="button" class="agm-cancel" data-close>إلغاء</button>
-        </div>
-    `;
-
-    box.querySelectorAll('[data-close]').forEach(btn => btn.addEventListener('click', close));
-
-    const hexEl = box.querySelector('[data-cp-hex]');
-    const nameEl = box.querySelector('[data-cp-name]');
-    const groupEl = box.querySelector('[data-cp-group]');
-    const passEl = box.querySelector('[data-cp-pass]');
-    const pass2El = box.querySelector('[data-cp-pass2]');
-    const errEl = box.querySelector('[data-cp-error]');
-    const submitBtn = box.querySelector('[data-cp-submit]');
-
-    const setErr = (msg) => { errEl.textContent = msg; };
-    const setLoading = (loading) => {
-        submitBtn.disabled = loading;
-        submitBtn.textContent = loading ? '⏳ جاري التحقق...' : '📲 إرسال طلب الإنشاء واتساب';
-    };
-
-    submitBtn.addEventListener('click', async () => {
-        setErr('');
-
-        const hex = String(hexEl.value || '').trim().toUpperCase();
-        const name = String(nameEl.value || '').trim();
-        const group = String(groupEl.value || '').trim().toUpperCase();
-        const pass = String(passEl.value || '');
-        const pass2 = String(pass2El.value || '');
-
-        if (!hex) return setErr('من فضلك ادخل الـ ID الجامعي');
-        if (/\s/.test(hex)) return setErr('الـ ID لازم يكون بدون مسافات');
-        if (name.length < 2) return setErr('من فضلك ادخل الاسم (حرفين على الأقل)');
-        if (!['A','B','C','D','E','F'].includes(group)) return setErr('اختر الجروب من A إلى F');
-        if (pass.length < 6) return setErr('كلمة السر لازم 6 أحرف على الأقل');
-        if (pass !== pass2) return setErr('كلمتا السر مش متطابقتين');
-
-        setLoading(true);
-        try {
-            const lookup = await api('lookupName', { hex });
-            if (lookup && lookup.found) {
-                setErr('⚠️ لديك كلمة سر بالفعل — استخدم زر "نسيت كلمة السر"');
-                setLoading(false);
-                return;
-            }
-
-            const code_hash = await computeCodeHash(hex, pass);
-
-            const sql =
-`INSERT INTO "main"."students" ("hex", "name", "code_hash", "group_key") VALUES('${escapeSqlString(hex)}', '${escapeSqlString(name)}', '${escapeSqlString(code_hash)}', '${escapeSqlString(group)}') RETURNING rowid, *`;
-
-            const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(sql)}`;
-            window.open(waUrl, '_blank', 'noopener,noreferrer');
-
-            close();
-        } catch (err) {
-            if (err && err.status === 409) {
-                setErr('⚠️ لديك كلمة سر بالفعل — استخدم زر "نسيت كلمة السر"');
-            } else {
-                setErr((err && err.message) ? err.message : 'حصل خطأ، جرب تاني');
-            }
-            setLoading(false);
-        }
-    });
-}
-
-// ── ✅ زر: تغيير كلمة السر (على السيرفر مباشرةً) ───────────────
-
-export function showChangePasswordModal(prefillHex = '') {
-    document.getElementById('change-password-modal')?.remove();
-    document.getElementById('subject-account-modal')?.remove();
-    ensureAddGradesStyles();
-    ensurePickerStyles();
-
-    const overlay = document.createElement('div');
-    overlay.id = 'change-password-modal';
-    overlay.className = 'spm-overlay';
-
-    const box = document.createElement('div');
-    box.className = 'spm-box';
-    overlay.appendChild(box);
-    document.body.appendChild(overlay);
-
-    const close = () => overlay.remove();
-    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
-
-    const passField = (key, label, autocomplete, placeholder = '') => `
-        <div class="agm-field" style="margin-bottom:10px;">
-            <label>${label}</label>
-            <input class="agm-input" data-ch-${key} type="password"
-                   placeholder="${placeholder}" autocomplete="${autocomplete}">
-        </div>`;
-
-    box.innerHTML = `
-        <div class="spm-header">
-            <h3>🔁 تغيير كلمة السر</h3>
-            <button type="button" class="spm-close" data-close>✖</button>
-        </div>
-
-        <div class="spm-scope-hint">
-            ادخل الـ ID الجامعي وكلمة السر القديمة، وبعدها الجديدة مرتين.
-        </div>
-
-        <div class="agm-field" style="margin-bottom:10px;">
-            <label>الـ ID الجامعي (HEX)</label>
-            <input class="agm-input" data-ch-hex type="text"
-                   placeholder="مثال: 261008604"
-                   value="${escapeHTML(prefillHex)}" autocomplete="off">
-        </div>
-        ${passField('old', 'كلمة السر القديمة', 'current-password')}
-        ${passField('new', 'كلمة السر الجديدة', 'new-password', '6 أحرف على الأقل')}
-        ${passField('new2', 'تأكيد كلمة السر الجديدة', 'new-password', 'اكتبها تاني')}
-
-        <div class="agm-error" data-ch-error></div>
-
-        <div class="agm-actions">
-            <button type="button" class="agm-submit" data-ch-submit>✅ تغيير كلمة السر</button>
-            <button type="button" class="agm-cancel" data-close>إلغاء</button>
-        </div>
-    `;
-
-    box.querySelectorAll('[data-close]').forEach(btn => btn.addEventListener('click', close));
-
-    const field = (key) => box.querySelector(`[data-ch-${key}]`);
-    const errEl = field('error');
-    const submitBtn = field('submit');
-
-    const setErr = (msg) => { errEl.textContent = msg; };
-    const setLoading = (loading) => {
-        submitBtn.disabled = loading;
-        submitBtn.textContent = loading ? '⏳ جاري التغيير...' : '✅ تغيير كلمة السر';
-    };
-
-    submitBtn.addEventListener('click', async () => {
-        setErr('');
-
-        const hex = String(field('hex').value || '').trim().toUpperCase();
-        const oldCode = String(field('old').value || '');
-        const newCode = String(field('new').value || '');
-
-        if (!hex) return setErr('من فضلك ادخل الـ ID الجامعي');
-        if (!oldCode.trim()) return setErr('من فضلك ادخل كلمة السر القديمة');
-        if (newCode !== String(field('new2').value || '')) return setErr('كلمتا السر الجديدتين مش متطابقتين');
-
-        setLoading(true);
-        try {
-            await api('changePassword', { hex, oldCode, newCode });
-            close();
-            alert('✅ كلمة السر اتغيرت — سجل دخول بالكلمة الجديدة');
-            showAccountModal('', () => {}, { forceLogin: true, prefillHex: hex });
-        } catch (err) {
-            setErr((err && err.message) ? err.message : 'حصل خطأ، جرب تاني');
-            setLoading(false);
-        }
-    });
-}
-
-// ── حقن أزرار (إنشاء / تغيير / نسيت) جوه مودال تسجيل الدخول ──
-
-function injectAuthButtonsIntoLoginModal() {
-    if (typeof document === 'undefined') return;
-    const modal = document.getElementById('subject-account-modal');
-    if (!modal) return;
-
-    const existing = modal.querySelector('.lb-login-extra-actions');
-    if (!modal.querySelector('[data-login]')) { existing?.remove(); return; }
-    if (existing) return;
-
-    ensureAddGradesStyles();
-
-    const box = modal.querySelector('.sac-box') || modal;
-
-    const wrap = document.createElement('div');
-    wrap.className = 'lb-login-extra-actions';
-    wrap.style.cssText = 'display:flex;gap:6px;margin-top:10px;';
-
-    const makeButton = (className, label, border, color, openModal) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = `${className} spm-back`;
-        btn.textContent = label;
-        btn.style.cssText = `margin-top:0;flex:1;padding:10px 4px;font-size:12px;border-color:${border};color:${color};`;
-        btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const hex = String(modal.querySelector('[data-hex]')?.value || '').trim().toUpperCase();
-            modal.remove();
-            openModal(hex);
-        });
-        return btn;
-    };
-
-    wrap.append(
-        makeButton('lb-create-pass-btn', '🆕 إنشاء كلمة سر', 'rgba(37,211,102,0.5)', '#8df0b0', showCreatePasswordModal),
-        makeButton('lb-change-pass-btn', '🔁 تغيير كلمة السر', 'rgba(90,170,255,0.5)', '#9ccbff', showChangePasswordModal),
-        makeButton('lb-forgot-pass-btn', '🔑 نسيت كلمة السر', 'rgba(255,204,0,0.4)', '#ffcc00', showForgotPasswordModal)
-    );
-    box.appendChild(wrap);
-}
-
-function watchAccountModalForAuthButtons() {
-    if (typeof document === 'undefined') return;
-
-    const check = () => {
-        if (_accountModalWatchRaf) return;
-        _accountModalWatchRaf = requestAnimationFrame(() => {
-            _accountModalWatchRaf = null;
-            injectAuthButtonsIntoLoginModal();
-        });
-    };
-
-    check();
-
-    if (typeof MutationObserver !== 'undefined') {
-        const obs = new MutationObserver(() => {
-            if (document.getElementById('subject-account-modal')) check();
-        });
-        obs.observe(document.body, { childList: true, subtree: true });
-    }
 }
 
 // ── اختصارات أسفل الملف ──────────────────────────────

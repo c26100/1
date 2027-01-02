@@ -1389,3 +1389,10 @@ body.lb-expanded {
 }
 #preload-screen.lb-wide .live-lb-list > li { direction: rtl; animation: none; }
 #preload-screen.lb-wide .lb-fill .live-lb-item { flex: 1 0 auto; }
+
+
+.spm-sort-row { display:flex; gap:8px; margin-top:8px; padding-top:8px; border-top:1px dashed rgba(255,255,255,.08); }
+.spm-sort-btn { flex:1; padding:10px; border-radius:12px; border:1px solid rgba(255,255,255,0.15); background:rgba(255,255,255,0.04); color:#ccc; font-weight:800; font-size:12px; cursor:pointer; font-family:inherit; transition:all 0.15s ease; }
+.spm-sort-btn.active { background:rgba(255,204,0,0.2); border-color:#ffcc00; color:#ffcc00; }
+.spm-sort-btn:hover { background:rgba(255,255,255,0.1); color:#fff; }
+.lb-score-lock { font-size: 11px; margin-inline-start: 4px; opacity: 0.85; }
