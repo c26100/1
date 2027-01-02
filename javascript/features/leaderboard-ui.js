@@ -660,7 +660,7 @@ function ensureAddGradesStyles() {
             from { opacity: 0; transform: scale(.92) translateY(8px); }
             to   { opacity: 1; transform: scale(1) translateY(0); }
         }
-        .agm-overlay { position: fixed; inset: 0; z-index: 1000000; background: rgba(0,0,0,.78); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; padding: 18px; direction: rtl; font-family: 'Segoe UI', Tahoma, sans-serif; overflow-y: auto; }
+        .agm-overlay { position: fixed; inset: 0; z-index: 2147483647; background: rgba(0,0,0,.78); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; padding: 18px; direction: rtl; font-family: 'Segoe UI', Tahoma, sans-serif; overflow-y: auto; }
         .agm-box { width: 100%; max-width: 420px; margin:auto; max-height:calc(100vh - 36px); max-height:calc(100dvh - 36px); overflow-y:auto; background: linear-gradient(165deg, #22252a 0%, #141518 100%); border: 1px solid rgba(255,204,0,.35); border-radius: 22px; padding: 20px 18px 16px; color: #fff; box-shadow: 0 25px 70px rgba(0,0,0,.85); animation: agmPop .22s cubic-bezier(.2,.9,.3,1.2); }
         .agm-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,204,0,.25); }
         .agm-header h3 { margin: 0; font-size: 16px; color: #ffcc00; font-weight: 800; }
@@ -1110,7 +1110,7 @@ function ensurePickerStyles() {
     st.id = 'subject-picker-style';
     st.textContent = `
         @keyframes spmPop { from{opacity:0;transform:scale(.92) translateY(8px)} to{opacity:1;transform:scale(1) translateY(0)} }
-        .spm-overlay { position:fixed; inset:0; z-index:999999; background:rgba(0,0,0,0.78); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); display:flex; align-items:center; justify-content:center; padding:18px; direction:rtl; font-family:'Segoe UI',Tahoma,sans-serif; overflow-y:auto; }
+        .spm-overlay { position:fixed; inset:0; z-index:2147483647; background:rgba(0,0,0,0.78); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); display:flex; align-items:center; justify-content:center; padding:18px; direction:rtl; font-family:'Segoe UI',Tahoma,sans-serif; overflow-y:auto; }
         .spm-box { width:100%; max-width:400px; display:flex; flex-direction:column; margin:auto; max-height:calc(100vh - 36px); max-height:calc(100dvh - 36px); overflow-y:auto; background:linear-gradient(165deg,#22252a 0%,#141518 100%); border:1px solid rgba(255,204,0,0.35); border-radius:22px; padding:20px 18px 16px; color:#fff; box-shadow:0 25px 70px rgba(0,0,0,0.85); animation:spmPop .22s cubic-bezier(.2,.9,.3,1.2); }
         .spm-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid rgba(255,204,0,0.25); }
         .spm-header h3 { margin:0; font-size:16px; color:#ffcc00; font-weight:800; }
@@ -1376,6 +1376,7 @@ function getSiteLabelForWhatsApp() {
 
 export function showForgotPasswordModal(prefillHex = '') {
     document.getElementById('forgot-password-modal')?.remove();
+    document.getElementById('subject-account-modal')?.remove();
     ensureAddGradesStyles();
     ensurePickerStyles();
 
@@ -1464,6 +1465,7 @@ export function showForgotPasswordModal(prefillHex = '') {
 
 export function showCreatePasswordModal(prefillHex = '') {
     document.getElementById('create-password-modal')?.remove();
+    document.getElementById('subject-account-modal')?.remove();
     ensureAddGradesStyles();
     ensurePickerStyles();
 
@@ -1489,7 +1491,7 @@ export function showCreatePasswordModal(prefillHex = '') {
         </div>
 
         <div class="spm-scope-hint">
-            أول مرة تستخدم النظام؟ ادخل الـ ID الجامعي، الاسم، الجروب، كلمة السر مرتين، وكود التحقق من الأدمن.
+            أول مرة تستخدم النظام؟ ادخل الـ ID الجامعي، الاسم، الجروب، وكلمة السر مرتين.
             الباس نفسه مش هيتسجل عندنا — بس بصمته (SHA-256) — وهيتبعت طلب الإضافة على واتساب.
         </div>
 
@@ -1533,14 +1535,6 @@ export function showCreatePasswordModal(prefillHex = '') {
                    autocomplete="new-password">
         </div>
 
-        <div class="agm-field" style="margin-bottom:10px;">
-            <label>كود التحقق من الأدمن</label>
-            <input class="agm-input" data-cp-admin type="text"
-                   placeholder="مثال: ADMIN1234"
-                   style="direction:ltr;text-align:center;"
-                   autocomplete="off">
-        </div>
-
         <div class="agm-error" data-cp-error></div>
 
         <div class="agm-actions">
@@ -1556,7 +1550,6 @@ export function showCreatePasswordModal(prefillHex = '') {
     const groupEl = box.querySelector('[data-cp-group]');
     const passEl = box.querySelector('[data-cp-pass]');
     const pass2El = box.querySelector('[data-cp-pass2]');
-    const adminEl = box.querySelector('[data-cp-admin]');
     const errEl = box.querySelector('[data-cp-error]');
     const submitBtn = box.querySelector('[data-cp-submit]');
 
@@ -1574,7 +1567,6 @@ export function showCreatePasswordModal(prefillHex = '') {
         const group = String(groupEl.value || '').trim().toUpperCase();
         const pass = String(passEl.value || '');
         const pass2 = String(pass2El.value || '');
-        const adminCode = String(adminEl.value || '').trim();
 
         if (!hex) return setErr('من فضلك ادخل الـ ID الجامعي');
         if (/\s/.test(hex)) return setErr('الـ ID لازم يكون بدون مسافات');
@@ -1582,7 +1574,6 @@ export function showCreatePasswordModal(prefillHex = '') {
         if (!['A','B','C','D','E','F'].includes(group)) return setErr('اختر الجروب من A إلى F');
         if (pass.length < 6) return setErr('كلمة السر لازم 6 أحرف على الأقل');
         if (pass !== pass2) return setErr('كلمتا السر مش متطابقتين');
-        if (!adminCode) return setErr('من فضلك ادخل كود التحقق من الأدمن');
 
         setLoading(true);
         try {
@@ -1594,36 +1585,21 @@ export function showCreatePasswordModal(prefillHex = '') {
                 return;
             }
 
-            // 2) نتأكد من كود الأدمن
-            await api('verifyAdminCode', { adminCode });
-
-            // 3) نحسب البصمة SHA-256(HEX:CODE) على الجهاز
+            // 2) نحسب البصمة SHA-256(HEX:CODE) على الجهاز
             const code_hash = await computeCodeHash(hex, pass);
 
-            // 4) نبني استعلام SQL بالشكل المطلوب بالضبط
+            // 3) نبني استعلام SQL بالشكل المطلوب بالضبط
             const sql =
 `INSERT INTO "main"."students" ("hex", "name", "code_hash", "group_key") VALUES('${escapeSqlString(hex)}', '${escapeSqlString(name)}', '${escapeSqlString(code_hash)}', '${escapeSqlString(group)}') RETURNING rowid, *`;
 
-            // 5) نفتح واتساب بالرسالة
+            // 4) نفتح واتساب بالرسالة
             const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(sql)}`;
             window.open(waUrl, '_blank', 'noopener,noreferrer');
-
-            // 6) نملأ حقول الدخول لو المودال مفتوح
-            try {
-                const loginModal = document.getElementById('subject-account-modal');
-                if (loginModal) {
-                    const inputs = loginModal.querySelectorAll('input');
-                    if (inputs[0]) inputs[0].value = hex;
-                    if (inputs[1]) inputs[1].value = pass;
-                }
-            } catch (_) {}
 
             close();
         } catch (err) {
             if (err && err.status === 409) {
                 setErr('⚠️ لديك كلمة سر بالفعل — استخدم زر "نسيت كلمة السر"');
-            } else if (err && err.status === 403) {
-                setErr('⚠️ كود التحقق من الأدمن غير صحيح');
             } else {
                 setErr((err && err.message) ? err.message : 'حصل خطأ، جرب تاني');
             }
@@ -1664,6 +1640,7 @@ function injectAuthButtonsIntoLoginModal() {
     createBtn.style.color = '#8df0b0';
     createBtn.addEventListener('click', (e) => {
         e.stopPropagation();
+        modal.remove();
         showCreatePasswordModal(prefillHex);
     });
 
@@ -1678,6 +1655,7 @@ function injectAuthButtonsIntoLoginModal() {
     forgotBtn.style.color = '#ffcc00';
     forgotBtn.addEventListener('click', (e) => {
         e.stopPropagation();
+        modal.remove();
         showForgotPasswordModal(prefillHex);
     });
 
