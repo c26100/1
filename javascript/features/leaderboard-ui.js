@@ -155,6 +155,7 @@ export function renderLiveLeaderboard(listEl, top5, currentDeviceId, fromCache =
         else if (fromCache || source === 'cache') { text = '📦 من الكاش'; cls = 'live-lb-status loaded'; }
         renderStatusWithRefresh(statusEl, text, cls, refresh);
         watchLeaderboardLayout();
+        syncRefreshCacheButton();
         return;
     }
 
@@ -177,6 +178,7 @@ export function renderLiveLeaderboard(listEl, top5, currentDeviceId, fromCache =
 
     renderStatusWithRefresh(statusEl, text, cls, refresh);
     watchLeaderboardLayout();
+    syncRefreshCacheButton();
 }
 
 export function renderLeaderboardError(listEl, currentDeviceId, statusEl) {
@@ -213,6 +215,7 @@ export function renderLeaderboardError(listEl, currentDeviceId, statusEl) {
         }
     }
     watchLeaderboardLayout();
+    syncRefreshCacheButton();
 }
 
 export async function loadLiveLeaderboard(listEl, currentDeviceId, statusEl = null, options = {}) {
@@ -478,6 +481,107 @@ function expandLeaderboardLayout() {
     }
 }
 
+// ── زر تحديث الكاش في منتصف شريط لوحة الصدارة (شاشة اللعبة فقط) ──
+
+function ensureRefreshCacheButtonStyles() {
+    if (typeof document === 'undefined') return;
+    if (document.getElementById('lb-refresh-cache-style')) return;
+
+    const st = document.createElement('style');
+    st.id = 'lb-refresh-cache-style';
+    st.textContent = `
+        .live-lb-header { position: relative; }
+        .live-lb-refresh-cache-btn {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            background: rgba(255, 204, 0, 0.12);
+            border: 1px solid rgba(255, 204, 0, 0.45);
+            color: #ffcc00;
+            font-family: inherit;
+            font-size: 12px;
+            font-weight: 700;
+            padding: 5px 10px;
+            border-radius: 10px;
+            cursor: pointer;
+            white-space: nowrap;
+            line-height: 1.2;
+            transition: all 0.2s ease;
+            z-index: 2;
+        }
+        .live-lb-refresh-cache-btn:hover {
+            background: rgba(255, 204, 0, 0.25);
+            border-color: #ffcc00;
+            color: #fff;
+        }
+        .live-lb-refresh-cache-btn:active {
+            transform: translate(-50%, -50%) scale(0.97);
+        }
+        .live-lb-refresh-cache-btn:disabled {
+            opacity: 0.6;
+            cursor: wait;
+        }
+    `;
+    document.head.appendChild(st);
+}
+
+function syncRefreshCacheButton() {
+    if (typeof document === 'undefined') return;
+    const header = document.querySelector('#live-leaderboard-section .live-lb-header');
+    if (!header) return;
+
+    ensureRefreshCacheButtonStyles();
+    if (getComputedStyle(header).position === 'static') {
+        header.style.position = 'relative';
+    }
+
+    let btn = document.getElementById('live-lb-refresh-cache-btn');
+    if (!btn) {
+        btn = document.createElement('button');
+        btn.id = 'live-lb-refresh-cache-btn';
+        btn.type = 'button';
+        btn.className = 'live-lb-refresh-cache-btn';
+        btn.title = 'تحديث الكاش';
+        btn.setAttribute('aria-label', 'تحديث الكاش');
+        btn.textContent = '🔄 تحديث كاش';
+
+        const statusEl = document.getElementById('liveLeaderboardStatus');
+        if (statusEl && statusEl.parentNode === header) {
+            header.insertBefore(btn, statusEl);
+        } else {
+            header.appendChild(btn);
+        }
+
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (btn.disabled || _currentSubject) return;
+
+            const listEl = document.getElementById('liveLeaderboardList');
+            const statusEl2 = document.getElementById('liveLeaderboardStatus');
+            if (!listEl) return;
+
+            btn.disabled = true;
+            btn.textContent = '⏳ جاري التحديث...';
+
+            Promise.resolve(
+                loadLiveLeaderboard(listEl, getDeviceId(), statusEl2, { forceCloud: true })
+            ).catch(() => {}).finally(() => {
+                btn.disabled = false;
+                btn.textContent = '🔄 تحديث كاش';
+                syncRefreshCacheButton();
+            });
+        });
+    }
+
+    // يظهر فقط في شاشة اللعبة (بدون مادة محددة) ويختفي في المواد
+    btn.style.display = _currentSubject ? 'none' : 'inline-flex';
+}
+
 // ── الوضع العرضي ──
 
 const LB_COL_WIDTH = 340;
@@ -603,6 +707,7 @@ if (typeof document !== 'undefined') {
             lbWideQuery?.addEventListener?.('change', watchLeaderboardLayout);
             attachScopeButtonToHeader();
             watchAccountModalForAuthButtons();
+            syncRefreshCacheButton();
         });
     } else {
         ensureExpandLeaderboardStyles();
@@ -611,6 +716,7 @@ if (typeof document !== 'undefined') {
         lbWideQuery?.addEventListener?.('change', watchLeaderboardLayout);
         attachScopeButtonToHeader();
         watchAccountModalForAuthButtons();
+        syncRefreshCacheButton();
     }
 }
 
@@ -887,16 +993,22 @@ function drawSubjectBoard(listEl, statusEl) {
 
     if (statusEl) {
         const currentSubjectKey = _board.key || _currentSubject;
-        const privKey = _board.privacy || readCachedPrivacy(currentSubjectKey);
+        const privKey = !isCombined
+            ? (_board.privacy || readCachedPrivacy(currentSubjectKey))
+            : '';
         const privBadge = privKey
             ? `<span class="lb-privacy-badge" data-privacy="${escapeHTML(privKey)}">${escapeHTML(PRIVACY_LABELS[privKey] || privKey)}</span>`
             : '';
+
+        const privacyBtnHtml = isCombined
+            ? ''
+            : `<button type="button" class="lb-privacy-btn" title="الخصوصية والأصدقاء">${privBadge} ⚙️</button>`;
 
         const modeText = isCombined ? '📊 جميع المواد' : `📚 ${_board.key}`;
         statusEl.innerHTML = `
             <span>${modeText} • من ${weightInfo.value} • ${scores.length} طالب</span>
             <span class="lb-privacy-wrap">               
-                <button type="button" class="lb-privacy-btn" title="الخصوصية والأصدقاء">${privBadge} ⚙️</button>
+                ${privacyBtnHtml}
                 <button type="button" class="lb-add-grades-btn" title="إضافة درجات" aria-label="إضافة درجات">➕</button>
             </span>
         `;
@@ -923,6 +1035,7 @@ function drawSubjectBoard(listEl, statusEl) {
 
     attachScopeButtonToHeader();
     watchLeaderboardLayout();
+    syncRefreshCacheButton();
 }
 
 function selectSubject(subjectKey) {
@@ -951,6 +1064,7 @@ function selectSubject(subjectKey) {
     if (listEl) loadLiveLeaderboard(listEl, deviceId, statusEl).catch(() => {});
 
     attachScopeButtonToHeader();
+    syncRefreshCacheButton();
 }
 
 function selectWeight(weight) {
@@ -1100,6 +1214,8 @@ function attachScopeButtonToHeader() {
             }
         });
     }
+
+    syncRefreshCacheButton();
 }
 
 // ── مودالات الاختيار (مادة / وزن / نطاق) ──
@@ -1425,6 +1541,16 @@ export function showForgotPasswordModal(prefillHex = '') {
     const errEl = box.querySelector('[data-forgot-error]');
     const sendBtn = box.querySelector('[data-forgot-send]');
 
+    const SEND_TEXT = '📲 إرسال طلب واتساب';
+    const CREATE_TEXT = '🆕 إنشاء كلمة سر';
+    let btnMode = 'send'; // 'send' | 'create'
+
+    const setBtnMode = (mode) => {
+        btnMode = mode === 'create' ? 'create' : 'send';
+        sendBtn.textContent = btnMode === 'create' ? CREATE_TEXT : SEND_TEXT;
+        sendBtn.disabled = false;
+    };
+
     inputEl.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
             e.preventDefault();
@@ -1432,7 +1558,24 @@ export function showForgotPasswordModal(prefillHex = '') {
         }
     });
 
+    // أي تغيير في HEX يرجع الزر لوضع الإرسال
+    inputEl.addEventListener('input', () => {
+        errEl.textContent = '';
+        if (btnMode !== 'send') {
+            setBtnMode('send');
+        } else {
+            sendBtn.disabled = false;
+        }
+    });
+
     sendBtn.addEventListener('click', async () => {
+        if (btnMode === 'create') {
+            const rawHex = String(inputEl.value || '').trim().toUpperCase();
+            close();
+            showCreatePasswordModal(rawHex);
+            return;
+        }
+
         const rawHex = String(inputEl.value || '').trim().toUpperCase();
         if (!rawHex) {
             errEl.textContent = 'من فضلك ادخل الـ ID الجامعي';
@@ -1446,17 +1589,22 @@ export function showForgotPasswordModal(prefillHex = '') {
         try {
             const res = await api('lookupName', { hex: rawHex });
             const foundName = res && res.found && res.name ? String(res.name).trim() : '';
-            const nameToUse = foundName || rawHex;
+
+            if (!foundName) {
+                errEl.textContent = 'أنت لا تملك كلمة سر';
+                setBtnMode('create');
+                return;
+            }
+
             const site = getSiteLabelForWhatsApp();
-            const message = `أنا ${nameToUse} عايز كلمة السر الخاصة بي في موقع ${site}`;
+            const message = `أنا ${foundName} عايز كلمة السر الخاصة بي في موقع ${site}`;
 
             const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
             window.open(waUrl, '_blank', 'noopener,noreferrer');
             close();
         } catch (err) {
-            errEl.textContent = (err && err.message) ? err.message : 'حصل خطأ، جرب تاني';
-            sendBtn.disabled = false;
-            sendBtn.textContent = '📲 إرسال طلب واتساب';
+            errEl.textContent = 'أنت لا تملك كلمة سر';
+            setBtnMode('create');
         }
     });
 }

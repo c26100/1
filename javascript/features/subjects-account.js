@@ -3,6 +3,7 @@
 // ============================================
 import { escapeHTML, getStaticHexId } from '../core/utils.js';
 import { api, login, logout, getToken, getLoginHex } from './subjects-scores.js';
+import { showSubjectPickerModal } from './leaderboard-ui.js';
 
 const LEVEL_LABELS = {
     private: 'Private',
@@ -140,7 +141,9 @@ export function showAccountModal(subject = '', onClose = () => {}, options = {})
                     await onLoginSuccess(enteredHex);
                     return;
                 }
-                await refresh('profile', subject ? { subject } : {});
+                // بعد تسجيل الدخول: نعرض اختيار المادة فقط
+                close();
+                showSubjectPickerModal();
             } catch (err) {
                 loginBtn.disabled = false;
                 showError(err.message);
@@ -163,10 +166,13 @@ export function showAccountModal(subject = '', onClose = () => {}, options = {})
         hexMap.clear();
         hexCounter = 0;
 
-        const sectionsMap = new Map();
-        (me.subjects || []).forEach(s => sectionsMap.set(s.subject, s));
+        // استبعاد "جميع المواد" من صفحة الخصوصية/الحساب
+        const validSubjects = (me.subjects || []).filter(s => s && s.subject !== '__ALL__');
 
-        const sections = (me.subjects || []).map(s => {
+        const sectionsMap = new Map();
+        validSubjects.forEach(s => sectionsMap.set(s.subject, s));
+
+        const sections = validSubjects.map(s => {
             const title = s.subject === '__ALL__' ? 'جميع المواد' : s.subject;
 
             const closeFriendsHtml = (s.closeFriends || []).length
