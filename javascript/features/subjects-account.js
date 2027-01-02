@@ -3,7 +3,6 @@
 // ============================================
 import { escapeHTML, getStaticHexId } from '../core/utils.js';
 import { api, login, logout, getToken, getLoginHex } from './subjects-scores.js';
-import { showSubjectPickerModal } from './leaderboard-ui.js';
 
 const LEVEL_LABELS = {
     private: 'Private',
@@ -141,9 +140,10 @@ export function showAccountModal(subject = '', onClose = () => {}, options = {})
                     await onLoginSuccess(enteredHex);
                     return;
                 }
-                // بعد تسجيل الدخول: نعرض اختيار المادة فقط
+                // ✅ بعد تسجيل الدخول: نعرض اختيار المادة فقط
                 close();
-                showSubjectPickerModal();
+                const mod = await import('./leaderboard-ui.js');
+                mod.showSubjectPickerModal();
             } catch (err) {
                 loginBtn.disabled = false;
                 showError(err.message);
@@ -166,8 +166,18 @@ export function showAccountModal(subject = '', onClose = () => {}, options = {})
         hexMap.clear();
         hexCounter = 0;
 
-        // استبعاد "جميع المواد" من صفحة الخصوصية/الحساب
-        const validSubjects = (me.subjects || []).filter(s => s && s.subject !== '__ALL__');
+        // ✅ «جميع المواد» مادة مستقلة زي أي مادة — نعرض مادة واحدة فقط (المختارة)
+        const allSections = (me.subjects || []).filter(s => s && s.subject);
+
+        let validSubjects;
+        if (subject) {
+            // لو فيه مادة محددة (عادية أو __ALL__) نعرضها بس
+            validSubjects = allSections.filter(s => s.subject === subject);
+        } else {
+            // لو مفيش مادة محددة: نفضل __ALL__ لو موجودة، وإلا أول مادة
+            const allSec = allSections.find(s => s.subject === '__ALL__');
+            validSubjects = allSec ? [allSec] : (allSections.length ? [allSections[0]] : []);
+        }
 
         const sectionsMap = new Map();
         validSubjects.forEach(s => sectionsMap.set(s.subject, s));
@@ -207,9 +217,9 @@ export function showAccountModal(subject = '', onClose = () => {}, options = {})
 
             <div class="sac-section">
                 <h5>👥 Friends (${(s.friends || []).length})</h5>
-                ${s.incoming.map(p => person(s.subject, p, [['addFriend', 'قبول'], ['removeFriend', 'رفض']])).join('')}
-                ${s.friends.map(p => person(s.subject, p, [['removeFriend', 'حذف']])).join('')}
-                ${s.outgoing.map(p => person(s.subject, p, [['removeFriend', 'إلغاء الطلب']], '⏳ ')).join('')}
+                ${(s.incoming || []).map(p => person(s.subject, p, [['addFriend', 'قبول'], ['removeFriend', 'رفض']])).join('')}
+                ${(s.friends || []).map(p => person(s.subject, p, [['removeFriend', 'حذف']])).join('')}
+                ${(s.outgoing || []).map(p => person(s.subject, p, [['removeFriend', 'إلغاء الطلب']], '⏳ ')).join('')}
                 <div class="sac-friend-search" data-subject="${escapeHTML(s.subject)}" data-mode="friend">
                     <input data-friend-input placeholder="🔍 ابحث بالاسم الحقيقي..." autocomplete="off">
                     <div class="sac-suggestions"></div>
@@ -220,7 +230,7 @@ export function showAccountModal(subject = '', onClose = () => {}, options = {})
         // ✅ الهيدر بيعرض الاسم بس (أو hex لو مفيش اسم — ده HEX بتاعك إنت)
         content.innerHTML = `
             <h3>⚙️ ${escapeHTML(me.name || me.hex || 'حسابي')}</h3>
-            ${sections || '<div>مفيش مواد متاحة لك</div>'}
+            ${sections || '<div class="sac-empty-hint">مفيش مواد متاحة لك</div>'}
             <div class="sac-error"></div>
             <div class="sac-row"><button data-logout>خروج</button><button data-close>تم</button></div>`;
 
@@ -276,7 +286,6 @@ export function showAccountModal(subject = '', onClose = () => {}, options = {})
             const mode = wrap.dataset.mode || 'friend';
             const addAction = mode === 'close' ? 'addCloseFriend' : 'addFriend';
 
-            // ✅ بناء مجموعة الـ HEX المستبعدة من القائمة الحالية
             const sec = sectionsMap.get(subjectKey);
             const excludedHexes = new Set();
             if (sec) {
@@ -334,11 +343,9 @@ export function showAccountModal(subject = '', onClose = () => {}, options = {})
                 sugg.innerHTML = '<div class="sac-sugg-empty">⏳ جاري البحث...</div>';
                 sugg.style.display = 'block';
                 try {
-                    // ✅ بنبعت mode كمان عشان السيرفر يستبعد القائمة قبل slice(0,20)
                     const { students } = await api('searchStudents', { subject: subjectKey, mode, query: raw });
                     if (input.value.trim() !== raw) return;
 
-                    // ✅ فلترة دفاعية في الواجهة كمان
                     const filtered = (students || []).filter(st => {
                         const h = String(st.hex || '').toUpperCase();
                         return !excludedHexes.has(h);
@@ -351,7 +358,6 @@ export function showAccountModal(subject = '', onClose = () => {}, options = {})
                     }
                     currentItems = filtered;
                     activeIdx = -1;
-                    // ✅ شيلنا HEX من الاقتراحات
                     sugg.innerHTML = filtered.map((st, i) =>
                         `<button type="button" class="sac-sugg-item${st.isMe ? ' is-me' : ''}" data-idx="${i}"${st.isMe ? ' disabled' : ''}>
                             <span class="sac-sugg-name">${escapeHTML(st.name || 'مستخدم')}${st.isMe ? '<span class="sac-sugg-you"> (أنت)</span>' : ''}</span>

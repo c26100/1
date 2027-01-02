@@ -28,6 +28,10 @@ let _currentGender = 'all';    // all | female | male
 let _board = null;
 let _boardRequest = 0;
 
+// ✅ فلتر المواد لوضع «جميع المواد»
+let _selectedSubjects = null;   // null = الكل، أو Set<string>
+let _allSubjectsList = [];      // المواد اللي عندي درجات فيها
+
 let _lbLayoutRaf = null;
 let _lbObserver = null;
 let _lbResizeObserver = null;
@@ -323,6 +327,21 @@ async function fetchSubjectPrivacy(subjectKey) {
     return '';
 }
 
+async function fetchMyAllSubjectsList() {
+    // نجيب المواد اللي المستخدم عنده درجات فيها (بدون __ALL__)
+    try {
+        const prof = await api('profile', {});
+        const subs = (prof?.subjects || [])
+            .map(s => s && s.subject)
+            .filter(s => s && s !== ALL_SUBJECTS_KEY);
+        _allSubjectsList = Array.from(new Set(subs));
+        return _allSubjectsList;
+    } catch (e) {
+        _allSubjectsList = [];
+        return [];
+    }
+}
+
 export async function renderSubjectLeaderboard(listEl, subjectKey, statusEl = null) {
     if (!listEl) return;
     const request = ++_boardRequest;
@@ -335,13 +354,30 @@ export async function renderSubjectLeaderboard(listEl, subjectKey, statusEl = nu
         statusEl.className = 'live-lb-status';
     }
 
+    const boardReq = {
+        subject: subjectKey,
+        scope: _currentScope,
+        gender: _currentGender
+    };
+    // ✅ لو ALL ومختار مواد معينة، ابعت الفلتر للخادم
+    if (subjectKey === ALL_SUBJECTS_KEY && _selectedSubjects !== null) {
+        const selected = Array.from(_selectedSubjects);
+        if (selected.length === 0) {
+            if (isStale()) return;
+            listEl.innerHTML = `<li class="live-lb-empty">لم تختر أي مادة 📚</li>`;
+            if (statusEl) {
+                statusEl.textContent = '⚠️';
+                statusEl.className = 'live-lb-status error';
+            }
+            attachSubjectsFilterButton();
+            return;
+        }
+        boardReq.subjects = selected;
+    }
+
     try {
         const [board, fetchedPrivacy] = await Promise.all([
-            api('board', {
-                subject: subjectKey,
-                scope: _currentScope,
-                gender: _currentGender
-            }),
+            api('board', boardReq),
             fetchSubjectPrivacy(subjectKey)
         ]);
         if (isStale()) return;
@@ -493,7 +529,7 @@ function ensureRefreshCacheButtonStyles() {
         .live-lb-header { position: relative; }
         .live-lb-refresh-cache-btn {
             position: absolute;
-            left: 50%;
+            left: 40%;  /* ✅ شمال شوية عشان ما يتداخلش مع زر المادة على اليمين */
             top: 50%;
             transform: translate(-50%, -50%);
             display: inline-flex;
@@ -578,7 +614,6 @@ function syncRefreshCacheButton() {
         });
     }
 
-    // يظهر فقط في شاشة اللعبة (بدون مادة محددة) ويختفي في المواد
     btn.style.display = _currentSubject ? 'none' : 'inline-flex';
 }
 
@@ -993,22 +1028,16 @@ function drawSubjectBoard(listEl, statusEl) {
 
     if (statusEl) {
         const currentSubjectKey = _board.key || _currentSubject;
-        const privKey = !isCombined
-            ? (_board.privacy || readCachedPrivacy(currentSubjectKey))
-            : '';
+        const privKey = _board.privacy || readCachedPrivacy(currentSubjectKey);
         const privBadge = privKey
             ? `<span class="lb-privacy-badge" data-privacy="${escapeHTML(privKey)}">${escapeHTML(PRIVACY_LABELS[privKey] || privKey)}</span>`
             : '';
-
-        const privacyBtnHtml = isCombined
-            ? ''
-            : `<button type="button" class="lb-privacy-btn" title="الخصوصية والأصدقاء">${privBadge} ⚙️</button>`;
 
         const modeText = isCombined ? '📊 جميع المواد' : `📚 ${_board.key}`;
         statusEl.innerHTML = `
             <span>${modeText} • من ${weightInfo.value} • ${scores.length} طالب</span>
             <span class="lb-privacy-wrap">               
-                ${privacyBtnHtml}
+                <button type="button" class="lb-privacy-btn" title="الخصوصية والأصدقاء">${privBadge} ⚙️</button>
                 <button type="button" class="lb-add-grades-btn" title="إضافة درجات" aria-label="إضافة درجات">➕</button>
             </span>
         `;
@@ -1040,6 +1069,7 @@ function drawSubjectBoard(listEl, statusEl) {
 
 function selectSubject(subjectKey) {
     _currentSubject = subjectKey || null;
+    _selectedSubjects = null;  // ✅ ريسِت الفلتر لما تغير المادة
 
     const titleText = document.getElementById('live-lb-title-text');
     if (titleText) {
@@ -1056,6 +1086,13 @@ function selectSubject(subjectKey) {
     if (_currentSubject) {
         const weightText = document.getElementById('live-lb-weight-text');
         if (weightText) weightText.textContent = `من ${_currentWeight}`;
+    }
+
+    // ✅ لو ALL، هات قائمة المواد اللي عندي درجات فيها
+    if (_currentSubject === ALL_SUBJECTS_KEY) {
+        fetchMyAllSubjectsList().catch(() => {}).then(() => {
+            attachScopeButtonToHeader();
+        });
     }
 
     const listEl = document.getElementById('liveLeaderboardList');
@@ -1215,7 +1252,159 @@ function attachScopeButtonToHeader() {
         });
     }
 
+    attachSubjectsFilterButton();
     syncRefreshCacheButton();
+}
+
+// ── فلتر اختيار المواد لوضع «جميع المواد» ──
+
+function attachSubjectsFilterButton() {
+    if (typeof document === 'undefined') return;
+    const row = document.getElementById('lb-controls-row');
+    if (!row) return;
+
+    let btn = document.getElementById('live-lb-subjects-filter-btn');
+    const isAll = _currentSubject === ALL_SUBJECTS_KEY;
+
+    if (!isAll) {
+        if (btn) btn.style.display = 'none';
+        return;
+    }
+
+    if (!btn) {
+        btn = document.createElement('button');
+        btn.id = 'live-lb-subjects-filter-btn';
+        btn.type = 'button';
+        btn.className = 'lb-scope-header-btn';
+        btn.title = 'اختر المواد';
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            showSubjectsFilterModal();
+        });
+        row.appendChild(btn);
+    }
+
+    btn.style.display = 'inline-flex';
+    const total = _allSubjectsList.length;
+    const selected = _selectedSubjects === null ? total : _selectedSubjects.size;
+    btn.textContent = `📊 ${selected}/${total}`;
+}
+
+function ensureSubjectsFilterStyles() {
+    if (document.getElementById('subjects-filter-style')) return;
+    const st = document.createElement('style');
+    st.id = 'subjects-filter-style';
+    st.textContent = `
+        .subj-check-item {
+            position: relative;
+            transition: all 0.15s ease;
+        }
+        .subj-check-name {
+            font-weight: 800;
+            transition: color 0.15s ease;
+        }
+        .subj-check-box {
+            font-size: 18px;
+            line-height: 1;
+        }
+        .subj-check-on {
+            border-color: rgba(74, 222, 128, 0.6) !important;
+            background: rgba(74, 222, 128, 0.08) !important;
+        }
+        .subj-check-on .subj-check-name {
+            color: #4ade80 !important;
+        }
+        .subj-check-off {
+            border-color: rgba(248, 113, 113, 0.6) !important;
+            background: rgba(248, 113, 113, 0.08) !important;
+        }
+        .subj-check-off .subj-check-name {
+            color: #f87171 !important;
+        }
+    `;
+    document.head.appendChild(st);
+}
+
+export function showSubjectsFilterModal() {
+    const existing = document.getElementById('subjects-filter-modal');
+    if (existing) existing.remove();
+
+    ensurePickerStyles();
+    ensureSubjectsFilterStyles();
+
+    const overlay = document.createElement('div');
+    overlay.id = 'subjects-filter-modal';
+    overlay.className = 'spm-overlay';
+    const box = document.createElement('div');
+    box.className = 'spm-box';
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+
+    const close = () => overlay.remove();
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+
+    const draw = () => {
+        const list = _allSubjectsList;
+        if (!list.length) {
+            box.innerHTML = `
+                <div class="spm-header">
+                    <h3>📊 اختر المواد</h3>
+                    <button type="button" class="spm-close" data-close>✖</button>
+                </div>
+                <div class="spm-empty">لا توجد مواد عندك درجات فيها</div>
+            `;
+            box.querySelector('[data-close]').addEventListener('click', close);
+            return;
+        }
+
+        const items = list.map(subj => {
+            const checked = _selectedSubjects === null || _selectedSubjects.has(subj);
+            const cls = checked ? 'subj-check-on' : 'subj-check-off';
+            return `<button type="button" class="spm-item subj-check-item ${cls}" data-subject="${escapeHTML(subj)}">
+                <span class="subj-check-name">${escapeHTML(subj)}</span>
+                <span class="subj-check-box">${checked ? '✅' : '❌'}</span>
+            </button>`;
+        }).join('');
+
+        box.innerHTML = `
+            <div class="spm-header">
+                <h3>📊 اختر المواد</h3>
+                <button type="button" class="spm-close" data-close>✖</button>
+            </div>
+            <div class="spm-scope-hint">
+                اضغط على أي مادة لتضمينها أو استبعادها من المجموع.
+                <br>الدرجة النهائية = الدرجة من × عدد المواد المختارة.
+            </div>
+            <div class="spm-list">${items}</div>
+        `;
+
+        box.querySelector('[data-close]').addEventListener('click', close);
+
+        box.querySelectorAll('.subj-check-item').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const subj = btn.dataset.subject;
+                if (_selectedSubjects === null) {
+                    _selectedSubjects = new Set(list);
+                }
+                if (_selectedSubjects.has(subj)) {
+                    _selectedSubjects.delete(subj);
+                } else {
+                    _selectedSubjects.add(subj);
+                }
+                draw();
+
+                // إعادة تحميل اللوحة فوراً
+                const listEl = document.getElementById('liveLeaderboardList');
+                const statusEl = document.getElementById('liveLeaderboardStatus');
+                if (listEl && _currentSubject === ALL_SUBJECTS_KEY) {
+                    renderSubjectLeaderboard(listEl, ALL_SUBJECTS_KEY, statusEl).catch(() => {});
+                }
+                attachSubjectsFilterButton();
+            });
+        });
+    };
+
+    draw();
 }
 
 // ── مودالات الاختيار (مادة / وزن / نطاق) ──
@@ -1558,7 +1747,6 @@ export function showForgotPasswordModal(prefillHex = '') {
         }
     });
 
-    // أي تغيير في HEX يرجع الزر لوضع الإرسال
     inputEl.addEventListener('input', () => {
         errEl.textContent = '';
         if (btnMode !== 'send') {
@@ -1725,7 +1913,6 @@ export function showCreatePasswordModal(prefillHex = '') {
 
         setLoading(true);
         try {
-            // 1) نتأكد إن الـ ID مش متسجل بالفعل
             const lookup = await api('lookupName', { hex });
             if (lookup && lookup.found) {
                 setErr('⚠️ لديك كلمة سر بالفعل — استخدم زر "نسيت كلمة السر"');
@@ -1733,14 +1920,11 @@ export function showCreatePasswordModal(prefillHex = '') {
                 return;
             }
 
-            // 2) نحسب البصمة SHA-256(HEX:CODE) على الجهاز
             const code_hash = await computeCodeHash(hex, pass);
 
-            // 3) نبني استعلام SQL بالشكل المطلوب بالضبط
             const sql =
 `INSERT INTO "main"."students" ("hex", "name", "code_hash", "group_key") VALUES('${escapeSqlString(hex)}', '${escapeSqlString(name)}', '${escapeSqlString(code_hash)}', '${escapeSqlString(group)}') RETURNING rowid, *`;
 
-            // 4) نفتح واتساب بالرسالة
             const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(sql)}`;
             window.open(waUrl, '_blank', 'noopener,noreferrer');
 
@@ -1836,7 +2020,6 @@ export function showChangePasswordModal(prefillHex = '') {
 
         setLoading(true);
         try {
-            // السيرفر هو اللي بيتأكد من الكلمة القديمة وطول الجديدة
             await api('changePassword', { hex, oldCode, newCode });
             close();
             alert('✅ كلمة السر اتغيرت — سجل دخول بالكلمة الجديدة');
@@ -1855,7 +2038,6 @@ function injectAuthButtonsIntoLoginModal() {
     const modal = document.getElementById('subject-account-modal');
     if (!modal) return;
 
-    // الأزرار تظهر مع شاشة الدخول بس، وتتشال لما شاشة الحساب تظهر
     const existing = modal.querySelector('.lb-login-extra-actions');
     if (!modal.querySelector('[data-login]')) { existing?.remove(); return; }
     if (existing) return;
@@ -1883,7 +2065,6 @@ function injectAuthButtonsIntoLoginModal() {
         return btn;
     };
 
-    // الترتيب: إنشاء ← تغيير ← نسيت
     wrap.append(
         makeButton('lb-create-pass-btn', '🆕 إنشاء كلمة سر', 'rgba(37,211,102,0.5)', '#8df0b0', showCreatePasswordModal),
         makeButton('lb-change-pass-btn', '🔁 تغيير كلمة السر', 'rgba(90,170,255,0.5)', '#9ccbff', showChangePasswordModal),
