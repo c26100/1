@@ -1608,7 +1608,120 @@ export function showCreatePasswordModal(prefillHex = '') {
     });
 }
 
-// ── حقن أزرار (إنشاء / نسيت) جوه مودال تسجيل الدخول ──
+// ── ✅ زر: تغيير كلمة السر (واتساب SQL UPDATE) ─────────────────
+
+export function showChangePasswordModal(prefillHex = '') {
+    document.getElementById('change-password-modal')?.remove();
+    document.getElementById('subject-account-modal')?.remove();
+    ensureAddGradesStyles();
+    ensurePickerStyles();
+
+    const overlay = document.createElement('div');
+    overlay.id = 'change-password-modal';
+    overlay.className = 'spm-overlay';
+
+    const box = document.createElement('div');
+    box.className = 'spm-box';
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+
+    const close = () => overlay.remove();
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+
+    const passField = (key, label, autocomplete, placeholder = '') => `
+        <div class="agm-field" style="margin-bottom:10px;">
+            <label>${label}</label>
+            <input class="agm-input" data-ch-${key} type="password"
+                   placeholder="${placeholder}" autocomplete="${autocomplete}">
+        </div>`;
+
+    box.innerHTML = `
+        <div class="spm-header">
+            <h3>🔁 تغيير كلمة السر</h3>
+            <button type="button" class="spm-close" data-close>✖</button>
+        </div>
+
+        <div class="spm-scope-hint">
+            ادخل الـ ID الجامعي وكلمة السر القديمة والجديدة. هيتبعت طلب التغيير على واتساب،
+            والكلمة الجديدة هتشتغل بعد ما الطلب يتنفذ.
+        </div>
+
+        <div class="agm-field" style="margin-bottom:10px;">
+            <label>الـ ID الجامعي (HEX)</label>
+            <input class="agm-input" data-ch-hex type="text"
+                   placeholder="مثال: 261008604"
+                   value="${escapeHTML(prefillHex)}" autocomplete="off">
+        </div>
+        ${passField('old', 'كلمة السر القديمة', 'current-password')}
+        ${passField('new', 'كلمة السر الجديدة', 'new-password', '6 أحرف على الأقل')}
+        ${passField('new2', 'تأكيد كلمة السر الجديدة', 'new-password', 'اكتبها تاني')}
+
+        <div class="agm-error" data-ch-error></div>
+
+        <div class="agm-actions">
+            <button type="button" class="agm-submit" data-ch-submit>📲 إرسال طلب التغيير واتساب</button>
+            <button type="button" class="agm-cancel" data-close>إلغاء</button>
+        </div>
+    `;
+
+    box.querySelectorAll('[data-close]').forEach(btn => btn.addEventListener('click', close));
+
+    const field = (key) => box.querySelector(`[data-ch-${key}]`);
+    const errEl = field('error');
+    const submitBtn = field('submit');
+
+    const setErr = (msg) => { errEl.textContent = msg; };
+    const setLoading = (loading) => {
+        submitBtn.disabled = loading;
+        submitBtn.textContent = loading ? '⏳ جاري التحقق...' : '📲 إرسال طلب التغيير واتساب';
+    };
+
+    submitBtn.addEventListener('click', async () => {
+        setErr('');
+
+        const hex = String(field('hex').value || '').trim().toUpperCase();
+        const oldPass = String(field('old').value || '');
+        const newPass = String(field('new').value || '');
+        const newPass2 = String(field('new2').value || '');
+
+        if (!hex) return setErr('من فضلك ادخل الـ ID الجامعي');
+        if (/\s/.test(hex)) return setErr('الـ ID لازم يكون بدون مسافات');
+        if (!oldPass.trim()) return setErr('من فضلك ادخل كلمة السر القديمة');
+        if (newPass.trim().length < 6) return setErr('كلمة السر الجديدة لازم 6 أحرف على الأقل');
+        if (newPass !== newPass2) return setErr('كلمتا السر الجديدتين مش متطابقتين');
+
+        setLoading(true);
+        try {
+            const lookup = await api('lookupName', { hex });
+            if (!lookup || !lookup.found) {
+                setErr('⚠️ الـ ID ده مش مسجل — استخدم زر "إنشاء كلمة سر"');
+                setLoading(false);
+                return;
+            }
+
+            const oldHash = await computeCodeHash(hex, oldPass);
+            const newHash = await computeCodeHash(hex, newPass);
+            if (oldHash === newHash) {
+                setErr('كلمة السر الجديدة لازم تكون مختلفة عن القديمة');
+                setLoading(false);
+                return;
+            }
+
+            // شرط code_hash القديم = التحقق من كلمة السر القديمة وقت التنفيذ
+            const sql =
+`UPDATE "main"."students" SET "code_hash" = '${escapeSqlString(newHash)}' WHERE "hex" = '${escapeSqlString(hex)}' AND "code_hash" = '${escapeSqlString(oldHash)}' RETURNING rowid, *`;
+
+            const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(sql)}`;
+            window.open(waUrl, '_blank', 'noopener,noreferrer');
+            close();
+        } catch (err) {
+            setErr((err && err.message) ? err.message : 'حصل خطأ، جرب تاني');
+            setLoading(false);
+        }
+    });
+}
+
+// ── حقن أزرار (إنشاء / تغيير / نسيت) جوه مودال تسجيل الدخول ──
 
 function injectAuthButtonsIntoLoginModal() {
     if (typeof document === 'undefined') return;
@@ -1627,40 +1740,28 @@ function injectAuthButtonsIntoLoginModal() {
 
     const wrap = document.createElement('div');
     wrap.className = 'lb-login-extra-actions';
-    wrap.style.cssText = 'display:flex;gap:8px;margin-top:10px;';
+    wrap.style.cssText = 'display:flex;gap:6px;margin-top:10px;';
 
-    // زر إنشاء كلمة سر
-    const createBtn = document.createElement('button');
-    createBtn.type = 'button';
-    createBtn.className = 'lb-create-pass-btn spm-back';
-    createBtn.textContent = '🆕 إنشاء كلمة سر';
-    createBtn.style.marginTop = '0';
-    createBtn.style.flex = '1';
-    createBtn.style.borderColor = 'rgba(37,211,102,0.5)';
-    createBtn.style.color = '#8df0b0';
-    createBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        modal.remove();
-        showCreatePasswordModal(prefillHex);
-    });
+    const makeButton = (className, label, border, color, openModal) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `${className} spm-back`;
+        btn.textContent = label;
+        btn.style.cssText = `margin-top:0;flex:1;padding:10px 4px;font-size:12px;border-color:${border};color:${color};`;
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            modal.remove();
+            openModal(prefillHex);
+        });
+        return btn;
+    };
 
-    // زر نسيت كلمة السر
-    const forgotBtn = document.createElement('button');
-    forgotBtn.type = 'button';
-    forgotBtn.className = 'lb-forgot-pass-btn spm-back';
-    forgotBtn.textContent = '🔑 نسيت كلمة السر';
-    forgotBtn.style.marginTop = '0';
-    forgotBtn.style.flex = '1';
-    forgotBtn.style.borderColor = 'rgba(255,204,0,0.4)';
-    forgotBtn.style.color = '#ffcc00';
-    forgotBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        modal.remove();
-        showForgotPasswordModal(prefillHex);
-    });
-
-    wrap.appendChild(createBtn);
-    wrap.appendChild(forgotBtn);
+    // الترتيب: إنشاء ← تغيير ← نسيت
+    wrap.append(
+        makeButton('lb-create-pass-btn', '🆕 إنشاء كلمة سر', 'rgba(37,211,102,0.5)', '#8df0b0', showCreatePasswordModal),
+        makeButton('lb-change-pass-btn', '🔁 تغيير كلمة السر', 'rgba(90,170,255,0.5)', '#9ccbff', showChangePasswordModal),
+        makeButton('lb-forgot-pass-btn', '🔑 نسيت كلمة السر', 'rgba(255,204,0,0.4)', '#ffcc00', showForgotPasswordModal)
+    );
     box.appendChild(wrap);
 }
 
