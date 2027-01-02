@@ -1608,7 +1608,7 @@ export function showCreatePasswordModal(prefillHex = '') {
     });
 }
 
-// ── ✅ زر: تغيير كلمة السر (واتساب SQL UPDATE) ─────────────────
+// ── ✅ زر: تغيير كلمة السر (على السيرفر مباشرةً) ───────────────
 
 export function showChangePasswordModal(prefillHex = '') {
     document.getElementById('change-password-modal')?.remove();
@@ -1642,8 +1642,7 @@ export function showChangePasswordModal(prefillHex = '') {
         </div>
 
         <div class="spm-scope-hint">
-            ادخل الـ ID الجامعي وكلمة السر القديمة والجديدة. هيتبعت طلب التغيير على واتساب،
-            والكلمة الجديدة هتشتغل بعد ما الطلب يتنفذ.
+            ادخل الـ ID الجامعي وكلمة السر القديمة، وبعدها الجديدة مرتين.
         </div>
 
         <div class="agm-field" style="margin-bottom:10px;">
@@ -1659,7 +1658,7 @@ export function showChangePasswordModal(prefillHex = '') {
         <div class="agm-error" data-ch-error></div>
 
         <div class="agm-actions">
-            <button type="button" class="agm-submit" data-ch-submit>📲 إرسال طلب التغيير واتساب</button>
+            <button type="button" class="agm-submit" data-ch-submit>✅ تغيير كلمة السر</button>
             <button type="button" class="agm-cancel" data-close>إلغاء</button>
         </div>
     `;
@@ -1673,47 +1672,27 @@ export function showChangePasswordModal(prefillHex = '') {
     const setErr = (msg) => { errEl.textContent = msg; };
     const setLoading = (loading) => {
         submitBtn.disabled = loading;
-        submitBtn.textContent = loading ? '⏳ جاري التحقق...' : '📲 إرسال طلب التغيير واتساب';
+        submitBtn.textContent = loading ? '⏳ جاري التغيير...' : '✅ تغيير كلمة السر';
     };
 
     submitBtn.addEventListener('click', async () => {
         setErr('');
 
         const hex = String(field('hex').value || '').trim().toUpperCase();
-        const oldPass = String(field('old').value || '');
-        const newPass = String(field('new').value || '');
-        const newPass2 = String(field('new2').value || '');
+        const oldCode = String(field('old').value || '');
+        const newCode = String(field('new').value || '');
 
         if (!hex) return setErr('من فضلك ادخل الـ ID الجامعي');
-        if (/\s/.test(hex)) return setErr('الـ ID لازم يكون بدون مسافات');
-        if (!oldPass.trim()) return setErr('من فضلك ادخل كلمة السر القديمة');
-        if (newPass.trim().length < 6) return setErr('كلمة السر الجديدة لازم 6 أحرف على الأقل');
-        if (newPass !== newPass2) return setErr('كلمتا السر الجديدتين مش متطابقتين');
+        if (!oldCode.trim()) return setErr('من فضلك ادخل كلمة السر القديمة');
+        if (newCode !== String(field('new2').value || '')) return setErr('كلمتا السر الجديدتين مش متطابقتين');
 
         setLoading(true);
         try {
-            const lookup = await api('lookupName', { hex });
-            if (!lookup || !lookup.found) {
-                setErr('⚠️ الـ ID ده مش مسجل — استخدم زر "إنشاء كلمة سر"');
-                setLoading(false);
-                return;
-            }
-
-            const oldHash = await computeCodeHash(hex, oldPass);
-            const newHash = await computeCodeHash(hex, newPass);
-            if (oldHash === newHash) {
-                setErr('كلمة السر الجديدة لازم تكون مختلفة عن القديمة');
-                setLoading(false);
-                return;
-            }
-
-            // شرط code_hash القديم = التحقق من كلمة السر القديمة وقت التنفيذ
-            const sql =
-`UPDATE "main"."students" SET "code_hash" = '${escapeSqlString(newHash)}' WHERE "hex" = '${escapeSqlString(hex)}' AND "code_hash" = '${escapeSqlString(oldHash)}' RETURNING rowid, *`;
-
-            const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(sql)}`;
-            window.open(waUrl, '_blank', 'noopener,noreferrer');
+            // السيرفر هو اللي بيتأكد من الكلمة القديمة وطول الجديدة
+            await api('changePassword', { hex, oldCode, newCode });
             close();
+            alert('✅ كلمة السر اتغيرت — سجل دخول بالكلمة الجديدة');
+            showAccountModal('', () => {}, { forceLogin: true, prefillHex: hex });
         } catch (err) {
             setErr((err && err.message) ? err.message : 'حصل خطأ، جرب تاني');
             setLoading(false);
@@ -1726,17 +1705,16 @@ export function showChangePasswordModal(prefillHex = '') {
 function injectAuthButtonsIntoLoginModal() {
     if (typeof document === 'undefined') return;
     const modal = document.getElementById('subject-account-modal');
-    if (!modal || modal.querySelector('.lb-forgot-pass-btn')) return;
+    if (!modal) return;
 
-    const text = modal.textContent || '';
-    if (!/تسجيل الدخول|الكود السري/.test(text)) return;
+    // الأزرار تظهر مع شاشة الدخول بس، وتتشال لما شاشة الحساب تظهر
+    const existing = modal.querySelector('.lb-login-extra-actions');
+    if (!modal.querySelector('[data-login]')) { existing?.remove(); return; }
+    if (existing) return;
 
     ensureAddGradesStyles();
 
-    const box = modal.querySelector('.agm-box, .spm-box, .account-box, .modal-box, form') || modal.children[0] || modal;
-
-    const firstInput = box.querySelector('input[type="text"], input:not([type])');
-    const prefillHex = firstInput ? String(firstInput.value || '').trim().toUpperCase() : '';
+    const box = modal.querySelector('.sac-box') || modal;
 
     const wrap = document.createElement('div');
     wrap.className = 'lb-login-extra-actions';
@@ -1750,8 +1728,9 @@ function injectAuthButtonsIntoLoginModal() {
         btn.style.cssText = `margin-top:0;flex:1;padding:10px 4px;font-size:12px;border-color:${border};color:${color};`;
         btn.addEventListener('click', (e) => {
             e.stopPropagation();
+            const hex = String(modal.querySelector('[data-hex]')?.value || '').trim().toUpperCase();
             modal.remove();
-            openModal(prefillHex);
+            openModal(hex);
         });
         return btn;
     };
