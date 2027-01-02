@@ -29,7 +29,6 @@ let _currentGender = 'all';    // all | female | male
 let _board = null;
 let _boardRequest = 0;
 
-// ✅ 'over' اتشال
 const PRIVACY_LABELS = {
     private: '🔒 Private',
     close: '🤝 Close friends only',
@@ -56,7 +55,6 @@ function privacyCacheKey(subjectKey) {
 function readCachedPrivacy(subjectKey) {
     try {
         const val = localStorage.getItem(privacyCacheKey(subjectKey));
-        // ✅ إصلاح: تعريف normalized قبل استخدامه
         const normalized = val === 'over' ? 'public' : val;
         return normalized && PRIVACY_LABELS[normalized] ? normalized : '';
     } catch (e) {
@@ -305,7 +303,6 @@ async function fetchSubjectPrivacy(subjectKey) {
         const list = Array.isArray(prof?.subjects) ? prof.subjects : [];
         const section = list.find(s => s.subject === subjectKey) || list[0];
         const privacy = section && section.privacy ? String(section.privacy) : '';
-        // ✅ 'over' القديم → 'public'
         const normalized = privacy === 'over' ? 'public' : privacy;
         if (normalized && PRIVACY_LABELS[normalized]) {
             writeCachedPrivacy(subjectKey, normalized);
@@ -357,7 +354,7 @@ export async function renderSubjectLeaderboard(listEl, subjectKey, statusEl = nu
     }
 }
 
-// ── تمدد لوحة الصدارة وتمدد الشاشة معاها (بدون scroll داخلي) ──
+// ── تمدد لوحة الصدارة ──
 
 function ensureExpandLeaderboardStyles() {
     if (document.getElementById('lb-expand-style')) return;
@@ -475,7 +472,7 @@ function expandLeaderboardLayout() {
     }
 }
 
-// ── الوضع العرضي: الجزء الأول على الشمال، ولوحة الصدارة أعمدة بتملى الشاشة ──
+// ── الوضع العرضي ──
 
 const LB_COL_WIDTH = 340;
 const lbWideQuery = typeof window !== 'undefined'
@@ -602,6 +599,7 @@ if (typeof document !== 'undefined') {
             ensureLeaderboardObserver();
             lbWideQuery?.addEventListener?.('change', watchLeaderboardLayout);
             attachScopeButtonToHeader();
+            watchAccountModalForAuthButtons();
         });
     } else {
         ensureExpandLeaderboardStyles();
@@ -609,6 +607,7 @@ if (typeof document !== 'undefined') {
         ensureLeaderboardObserver();
         lbWideQuery?.addEventListener?.('change', watchLeaderboardLayout);
         attachScopeButtonToHeader();
+        watchAccountModalForAuthButtons();
     }
 }
 
@@ -705,7 +704,6 @@ export function showAddGradesModal(subjectKey = _currentSubject) {
             ? _board.privacy
             : (readCachedPrivacy(subject) || 'private');
 
-    // ✅ 'over' القديم → 'public'
     const privacy = PRIVACY_LABELS[privacyRaw]
         ? privacyRaw
         : (privacyRaw === 'over' ? 'public' : 'private');
@@ -850,8 +848,6 @@ function drawSubjectBoard(listEl, statusEl) {
     const subjectCount = Number(_board.subjectCount) || 1;
     const maxScore = weightInfo.value * (isCombined ? subjectCount : 1);
 
-    // ⚠️ ممنوع أي .sort() هنا!
-    // السيرفر رتّب بالمجموع الحقيقي قبل تصفير درجات المخفيين.
     const scores = _board.entries.map(e => {
         const hideForMe = !e.isMe && Boolean(e.hidden);
         return {
@@ -868,15 +864,12 @@ function drawSubjectBoard(listEl, statusEl) {
             const cur = e.isMe ? 'lb-current' : '';
             const hideForMe = !e.isMe && Boolean(e.hidden);
 
-            // ✅ اسم مخفي → 🔒
             const label = hideForMe ? '🔒' : escapeHTML(e.name || '');
 
-            // ✅ عدد المواد يظهر بس لو مش مخفي
             const subjectCountText = isCombined && !hideForMe
                 ? ` <span class="lb-subject-count">(${e.subjects} مواد)</span>`
                 : '';
 
-            // ✅ الدرجة مخفية → 🔒
             const scoreText = hideForMe
                 ? '🔒'
                 : `${escapeHTML(e.score)} / ${maxScore}`;
@@ -1345,6 +1338,344 @@ export function showWeightPickerModal() {
         btn.addEventListener('click', () => { close(); selectWeight(btn.dataset.weight); });
     });
 }
+
+// ── ✅ كلمة السر: بصمة SHA-256 على الجهاز ──────────────────────
+
+async function computeCodeHash(hex, code) {
+    const h = String(hex || '').trim().toUpperCase();
+    const c = String(code || '').trim().toUpperCase();
+    if (!h || !c) throw new Error('missing');
+
+    if (typeof crypto === 'undefined' || !crypto.subtle) {
+        throw new Error('المتصفح لا يدعم التشفير — جرب متصفح أحدث أو اتأكد إنك على HTTPS');
+    }
+
+    const buf = await crypto.subtle.digest(
+        'SHA-256',
+        new TextEncoder().encode(`${h}:${c}`)
+    );
+    return [...new Uint8Array(buf)]
+        .map(b => b.toString(16).padStart(2, '0'))
+        .join('');
+}
+
+function getSiteLabelForWhatsApp() {
+    try {
+        const host = window.location.hostname;
+        const firstPath = window.location.pathname.split('/').filter(Boolean)[0] || '';
+        return firstPath ? `${host}/${firstPath}` : host;
+    } catch (e) {
+        return '';
+    }
+}
+
+// ── ✅ زر: نسيت كلمة السر ──────────────────────────────────────
+
+export function showForgotPasswordModal(prefillHex = '') {
+    document.getElementById('forgot-password-modal')?.remove();
+    ensureAddGradesStyles();
+    ensurePickerStyles();
+
+    const overlay = document.createElement('div');
+    overlay.id = 'forgot-password-modal';
+    overlay.className = 'spm-overlay';
+
+    const box = document.createElement('div');
+    box.className = 'spm-box';
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+
+    const close = () => overlay.remove();
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+
+    box.innerHTML = `
+        <div class="spm-header">
+            <h3>🔑 استرجاع كلمة السر</h3>
+            <button type="button" class="spm-close" data-close>✖</button>
+        </div>
+
+        <div class="spm-scope-hint">
+            ادخل الـ ID الجامعي (HEX) بتاعك، وهنحولك على واتساب برسالة فيها اسمك (لو مسجل عندنا) عشان تطلب كلمة السر.
+        </div>
+
+        <div class="agm-field" style="margin-bottom:12px;">
+            <label>الـ ID الجامعي (HEX)</label>
+            <input class="agm-input" data-forgot-hex type="text"
+                   placeholder="مثال: 261008604"
+                   value="${escapeHTML(prefillHex)}"
+                   style="direction:ltr;text-align:center;"
+                   autocomplete="off">
+        </div>
+
+        <div class="agm-error" data-forgot-error></div>
+
+        <div class="agm-actions">
+            <button type="button" class="agm-submit" data-forgot-send>📲 إرسال طلب واتساب</button>
+            <button type="button" class="agm-cancel" data-close>إلغاء</button>
+        </div>
+    `;
+
+    box.querySelectorAll('[data-close]').forEach(btn => btn.addEventListener('click', close));
+
+    const inputEl = box.querySelector('[data-forgot-hex]');
+    const errEl = box.querySelector('[data-forgot-error]');
+    const sendBtn = box.querySelector('[data-forgot-send]');
+
+    inputEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            sendBtn.click();
+        }
+    });
+
+    sendBtn.addEventListener('click', async () => {
+        const rawHex = String(inputEl.value || '').trim().toUpperCase();
+        if (!rawHex) {
+            errEl.textContent = 'من فضلك ادخل الـ ID الجامعي';
+            return;
+        }
+
+        errEl.textContent = '';
+        sendBtn.disabled = true;
+        sendBtn.textContent = '⏳ جاري البحث...';
+
+        try {
+            const res = await api('lookupName', { hex: rawHex });
+            const foundName = res && res.found && res.name ? String(res.name).trim() : '';
+            const nameToUse = foundName || rawHex;
+            const site = getSiteLabelForWhatsApp();
+            const message = `أنا ${nameToUse} عايز كلمة السر الخاصة بي في موقع ${site}`;
+
+            const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+            window.open(waUrl, '_blank', 'noopener,noreferrer');
+            close();
+        } catch (err) {
+            errEl.textContent = (err && err.message) ? err.message : 'حصل خطأ، جرب تاني';
+            sendBtn.disabled = false;
+            sendBtn.textContent = '📲 إرسال طلب واتساب';
+        }
+    });
+}
+
+// ── ✅ زر: إنشاء كلمة سر لأول مرة ──────────────────────────────
+
+export function showCreatePasswordModal(prefillHex = '') {
+    document.getElementById('create-password-modal')?.remove();
+    ensureAddGradesStyles();
+    ensurePickerStyles();
+
+    const overlay = document.createElement('div');
+    overlay.id = 'create-password-modal';
+    overlay.className = 'spm-overlay';
+
+    const box = document.createElement('div');
+    box.className = 'spm-box';
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+
+    const close = () => overlay.remove();
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+
+    box.innerHTML = `
+        <div class="spm-header">
+            <h3>🆕 إنشاء كلمة سر</h3>
+            <button type="button" class="spm-close" data-close>✖</button>
+        </div>
+
+        <div class="spm-scope-hint">
+            أول مرة تستخدم النظام؟ ادخل الـ ID الجامعي واختار كلمة سر قوية واكتبها مرتين.
+            الباس نفسه مش هيتسجل عندنا — بس بصمته (SHA-256) — يعني محدش يقدر يعرفها غيرك.
+        </div>
+
+        <div class="agm-field" style="margin-bottom:10px;">
+            <label>الـ ID الجامعي (HEX)</label>
+            <input class="agm-input" data-cp-hex type="text"
+                   placeholder="مثال: 261008604"
+                   value="${escapeHTML(prefillHex)}"
+                   style="direction:ltr;text-align:center;"
+                   autocomplete="off">
+        </div>
+
+        <div class="agm-field" style="margin-bottom:10px;">
+            <label>الاسم بالكامل</label>
+            <input class="agm-input" data-cp-name type="text"
+                   placeholder="مثال: محمد أحمد"
+                   style="direction:rtl;text-align:right;font-weight:600;"
+                   autocomplete="off">
+        </div>
+
+        <div class="agm-field" style="margin-bottom:10px;">
+            <label>كلمة السر</label>
+            <input class="agm-input" data-cp-pass type="password"
+                   placeholder="6 أحرف على الأقل"
+                   style="direction:ltr;text-align:center;"
+                   autocomplete="new-password">
+        </div>
+
+        <div class="agm-field" style="margin-bottom:10px;">
+            <label>تأكيد كلمة السر</label>
+            <input class="agm-input" data-cp-pass2 type="password"
+                   placeholder="اكتبها تاني"
+                   style="direction:ltr;text-align:center;"
+                   autocomplete="new-password">
+        </div>
+
+        <div class="agm-error" data-cp-error></div>
+
+        <div class="agm-actions">
+            <button type="button" class="agm-submit" data-cp-submit>✅ إنشاء كلمة السر</button>
+            <button type="button" class="agm-cancel" data-close>إلغاء</button>
+        </div>
+    `;
+
+    box.querySelectorAll('[data-close]').forEach(btn => btn.addEventListener('click', close));
+
+    const hexEl = box.querySelector('[data-cp-hex]');
+    const nameEl = box.querySelector('[data-cp-name]');
+    const passEl = box.querySelector('[data-cp-pass]');
+    const pass2El = box.querySelector('[data-cp-pass2]');
+    const errEl = box.querySelector('[data-cp-error]');
+    const submitBtn = box.querySelector('[data-cp-submit]');
+
+    const setErr = (msg) => { errEl.textContent = msg; };
+    const setLoading = (loading) => {
+        submitBtn.disabled = loading;
+        submitBtn.textContent = loading ? '⏳ جاري الإنشاء...' : '✅ إنشاء كلمة السر';
+    };
+
+    submitBtn.addEventListener('click', async () => {
+        setErr('');
+
+        const hex = String(hexEl.value || '').trim().toUpperCase();
+        const name = String(nameEl.value || '').trim();
+        const pass = String(passEl.value || '');
+        const pass2 = String(pass2El.value || '');
+
+        if (!hex) return setErr('من فضلك ادخل الـ ID الجامعي');
+        if (/\s/.test(hex)) return setErr('الـ ID لازم يكون بدون مسافات');
+        if (name.length < 2) return setErr('من فضلك ادخل الاسم (حرفين على الأقل)');
+        if (pass.length < 6) return setErr('كلمة السر لازم 6 أحرف على الأقل');
+        if (pass !== pass2) return setErr('كلمتا السر مش متطابقتين');
+
+        setLoading(true);
+        try {
+            const code_hash = await computeCodeHash(hex, pass);
+            await api('register', { hex, name, code_hash });
+
+            // نجاح — نملأ حقول الدخول لو المودال مفتوح
+            try {
+                const loginModal = document.getElementById('subject-account-modal');
+                if (loginModal) {
+                    const inputs = loginModal.querySelectorAll('input');
+                    if (inputs[0]) inputs[0].value = hex;
+                    if (inputs[1]) inputs[1].value = pass;
+                }
+            } catch (_) {}
+
+            close();
+
+            // إشعار بسيط
+            try {
+                const toast = document.createElement('div');
+                toast.textContent = '✅ تم إنشاء كلمة السر — اضغط "دخول"';
+                toast.style.cssText = [
+                    'position:fixed', 'bottom:24px', 'left:50%',
+                    'transform:translateX(-50%)', 'background:#25D366', 'color:#04260f',
+                    'padding:12px 18px', 'border-radius:12px', 'font-weight:800',
+                    'z-index:2000000', 'box-shadow:0 10px 30px rgba(0,0,0,.5)',
+                    "font-family:'Segoe UI',Tahoma,sans-serif", 'font-size:14px'
+                ].join(';');
+                document.body.appendChild(toast);
+                setTimeout(() => toast.remove(), 3000);
+            } catch (_) {}
+        } catch (err) {
+            if (err && err.status === 409) {
+                setErr('⚠️ لديك كلمة سر بالفعل — استخدم زر "نسيت كلمة السر"');
+            } else {
+                setErr((err && err.message) ? err.message : 'حصل خطأ، جرب تاني');
+            }
+            setLoading(false);
+        }
+    });
+}
+
+// ── حقن أزرار (إنشاء / نسيت) جوه مودال تسجيل الدخول ──
+
+function injectAuthButtonsIntoLoginModal() {
+    if (typeof document === 'undefined') return;
+    const modal = document.getElementById('subject-account-modal');
+    if (!modal || modal.querySelector('.lb-forgot-pass-btn')) return;
+
+    const text = modal.textContent || '';
+    if (!/تسجيل الدخول|الكود السري/.test(text)) return;
+
+    ensureAddGradesStyles();
+
+    const box = modal.querySelector('.agm-box, .spm-box, .account-box, .modal-box, form') || modal.children[0] || modal;
+
+    const firstInput = box.querySelector('input[type="text"], input:not([type])');
+    const prefillHex = firstInput ? String(firstInput.value || '').trim().toUpperCase() : '';
+
+    const wrap = document.createElement('div');
+    wrap.className = 'lb-login-extra-actions';
+    wrap.style.cssText = 'display:flex;gap:8px;margin-top:10px;';
+
+    // زر إنشاء كلمة سر
+    const createBtn = document.createElement('button');
+    createBtn.type = 'button';
+    createBtn.className = 'lb-create-pass-btn spm-back';
+    createBtn.textContent = '🆕 إنشاء كلمة سر';
+    createBtn.style.marginTop = '0';
+    createBtn.style.flex = '1';
+    createBtn.style.borderColor = 'rgba(37,211,102,0.5)';
+    createBtn.style.color = '#8df0b0';
+    createBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        showCreatePasswordModal(prefillHex);
+    });
+
+    // زر نسيت كلمة السر
+    const forgotBtn = document.createElement('button');
+    forgotBtn.type = 'button';
+    forgotBtn.className = 'lb-forgot-pass-btn spm-back';
+    forgotBtn.textContent = '🔑 نسيت كلمة السر';
+    forgotBtn.style.marginTop = '0';
+    forgotBtn.style.flex = '1';
+    forgotBtn.style.borderColor = 'rgba(255,204,0,0.4)';
+    forgotBtn.style.color = '#ffcc00';
+    forgotBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        showForgotPasswordModal(prefillHex);
+    });
+
+    wrap.appendChild(createBtn);
+    wrap.appendChild(forgotBtn);
+    box.appendChild(wrap);
+}
+
+let _accountModalWatchRaf = null;
+function watchAccountModalForAuthButtons() {
+    if (typeof document === 'undefined') return;
+
+    const check = () => {
+        if (_accountModalWatchRaf) return;
+        _accountModalWatchRaf = requestAnimationFrame(() => {
+            _accountModalWatchRaf = null;
+            injectAuthButtonsIntoLoginModal();
+        });
+    };
+
+    check();
+
+    if (typeof MutationObserver !== 'undefined') {
+        const obs = new MutationObserver(() => {
+            if (document.getElementById('subject-account-modal')) check();
+        });
+        obs.observe(document.body, { childList: true, subtree: true });
+    }
+}
+
+// ── اختصارات أسفل الملف ──────────────────────────────
 
 let _subjectPickerWired = false;
 let _weightPickerWired = false;
