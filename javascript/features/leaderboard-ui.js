@@ -1266,7 +1266,7 @@ export async function showSubjectPickerModal() {
             <div class="spm-empty" style="display:flex;flex-direction:column;gap:12px;align-items:center;">
                 <span>🔒 سجل دخول عشان تشوف المواد</span>
                 <button type="button" class="spm-item all-option" data-open-login style="width:100%;justify-content:center;">
-                    <span>🔑 تسجيل الدخول (HEX + الكود)</span>
+                    <span>🔑 تسجيل الدخول (ID + Pass)</span>
                 </button>
             </div>
         `);
@@ -1293,7 +1293,7 @@ export async function showSubjectPickerModal() {
                 <div class="spm-empty" style="display:flex;flex-direction:column;gap:12px;align-items:center;">
                     <span>🔒 ${escapeHTML(err.message || 'سجل دخول من جديد')}</span>
                     <button type="button" class="spm-item all-option" data-open-login style="width:100%;justify-content:center;">
-                        <span>🔑 تسجيل الدخول (HEX + الكود)</span>
+                        <span>🔑 تسجيل الدخول (ID + Pass)</span>
                     </button>
                 </div>
             `);
